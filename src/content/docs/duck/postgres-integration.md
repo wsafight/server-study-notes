@@ -73,4 +73,4 @@ TO 'snapshot/orders/2026-08.parquet'
 
 ## 继续阅读
 
-将提取过程做成可重跑批任务参见[数据流水线](./data-pipelines/)；快照写成长期 Parquet 时参见[Parquet 布局](./parquet-layout/)。
+将提取过程做成可重跑批任务参见[数据流水线](../data-pipelines/)；快照写成长期 Parquet 时参见[Parquet 布局](../parquet-layout/)。

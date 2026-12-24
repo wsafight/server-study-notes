@@ -1,131 +1,19 @@
 ---
+import { Icon } from '@astrojs/starlight/components';
 import HomeProgressStrip from './HomeProgressStrip';
-import { GLOSSARY } from '../../data/glossary';
+import { getCatalog, to } from '../../lib/catalog';
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const to = (path: string) => `${base}${path}`;
-
-const topics = [
-  {
-    tag: 'MYSQL',
-    count: '44 篇',
-    title: 'MySQL 生产实战',
-    desc: '建模规范、B+ 树索引、EXPLAIN ANALYZE、MVCC 锁与死锁、Binlog 复制、在线 DDL 与分库分表。',
-    href: '/mysql/',
-    highlight: '含 MVCC 推演 · EXPLAIN 点读',
-  },
-  {
-    tag: 'POSTGRESQL',
-    count: '18 篇',
-    title: 'PostgreSQL 深度运维',
-    desc: 'MVCC 堆表与死元组、规划器统计、JSONB、分区表、Autovacuum 调优、高可用与安全加固。',
-    href: '/pgsql/',
-    highlight: '含 Autovacuum 膨胀模拟',
-  },
-  {
-    tag: 'REDIS',
-    count: '13 篇',
-    title: 'Redis 缓存与高可用',
-    desc: '数据结构、Cache-Aside 一致性、热点击穿与雪崩、Pipeline、分布式锁、持久化与延迟内存诊断。',
-    href: '/redis/',
-    highlight: '含缓存击穿回源对比',
-  },
-  {
-    tag: 'DUCKDB',
-    count: '23 篇',
-    title: 'DuckDB 嵌入式分析与源码',
-    desc: '分析 SQL、Parquet 布局与列裁剪、对象存储、Lakehouse、向量化执行引擎与源码精读。',
-    href: '/duck/',
-    highlight: '含 Parquet 裁剪模拟器',
-  },
-  {
-    tag: 'LINUX',
-    count: '17 篇',
-    title: 'Linux 系统与排障证据',
-    desc: '系统化故障排查、mpstat/pidstat/vmstat/iostat、cgroup v2 与 PSI、磁盘 I/O 与性能火焰图。',
-    href: '/linux/',
-    highlight: '含 CFS 限流 · pidstat 点读',
-  },
-  {
-    tag: 'NETWORK',
-    count: '6 篇',
-    title: '网络协议与 HTTP 链路',
-    desc: 'DNS 解析、TCP 握手与拥塞、TLS 安全、HTTP/1.1·2·3 演进、反向代理连接池与超时传播。',
-    href: '/network/',
-    highlight: '含协议建连与 HOL 对比',
-  },
-  {
-    tag: 'RELIABILITY',
-    count: '8 篇',
-    title: '服务可靠性工程',
-    desc: 'SLO 与错误预算、可观测性信号、超时重试退避、幂等设计、限流保护、优雅停机与事故响应。',
-    href: '/reliability/',
-    highlight: '含重试风暴模拟器',
-  },
-];
-
-const labs = [
-  {
-    topic: '服务可靠性',
-    type: '交互沙盒 + 自测',
-    title: '重试风暴与 Retry Budget 模拟器',
-    desc: '拖动失败率、重试次数与 Jitter，直观看到无预算同步重试如何瞬间压垮下游。',
-    href: '/reliability/timeout-retry/',
-  },
-  {
-    topic: 'MySQL',
-    type: '交互沙盒 + 自测',
-    title: 'InnoDB MVCC ReadView 可见性推演',
-    desc: '切换 RC / RR 与事务提交时机，逐步追踪 Undo 版本链的真实可见性判断。',
-    href: '/mysql/mvcc/',
-  },
-  {
-    topic: 'PostgreSQL',
-    type: '交互沙盒 + 自测',
-    title: 'Autovacuum 阈值与表膨胀模拟器',
-    desc: '验证大表默认 20% scale_factor 滞后，以及长事务 xmin 如何彻底卡住死元组回收。',
-    href: '/pgsql/vacuum/',
-  },
-  {
-    topic: 'Redis',
-    type: '交互沙盒 + 自测',
-    title: '热点 Key 失效与缓存击穿对比',
-    desc: '同屏对比普通 Cache-Aside、Singleflight 互斥锁与逻辑过期异步续期的 DB 压力。',
-    href: '/redis/cache-patterns/',
-  },
-  {
-    topic: 'DuckDB',
-    type: '交互沙盒 + 自测',
-    title: 'Parquet 列裁剪与谓词下推模拟器',
-    desc: '观察写入排序键与 Row Group 粒度如何直接决定对象存储扫描字节与 Range 请求数。',
-    href: '/duck/parquet-layout/',
-  },
-  {
-    topic: 'Linux',
-    type: '交互沙盒 + 点读',
-    title: '容器 CFS CPU 限流与 cpu.stat 点读',
-    desc: '解释为什么宿主机 CPU 很闲，容器内接口却周期性出现 P99 毛刺。',
-    href: '/linux/cgroups/',
-  },
-  {
-    topic: '网络与 HTTP',
-    type: '交互沙盒 + 自测',
-    title: 'HTTP/1.1 · 2 · 3 建连与队头阻塞对比',
-    desc: '调节 RTT、丢包率与长连接复用，理解弱网下 HTTP/2 的 TCP 层队头阻塞。',
-    href: '/network/http/',
-  },
-  {
-    topic: '诊断点读',
-    type: '交互输出拆解',
-    title: 'EXPLAIN ANALYZE & pidstat 输出点读',
-    desc: '点击真实终端输出中的高亮字段，原地看懂统计偏差、回表排序与上下文切换归因。',
-    href: '/mysql/explain/',
-  },
+const { sections, pages, articleCount, activities, totals } = await getCatalog();
+const trace = [
+  { name: '网关', ms: 12, start: 0, href: '/network/reverse-proxy/' },
+  { name: '应用', ms: 38, start: 12, href: '/reliability/observability/' },
+  { name: '缓存', ms: 20, start: 50, href: '/redis/latency-diagnostics/' },
+  { name: '数据库', ms: 250, start: 70, href: '/mysql/explain/#output' },
 ];
 
 const requestChain = [
   {
-    step: 'STEP 01',
+    step: '01',
     title: '解析与建连',
     desc: 'DNS 解析地址，TCP 握手与 TLS 建立可信传输通道。',
     links: [
@@ -135,7 +23,7 @@ const requestChain = [
     ],
   },
   {
-    step: 'STEP 02',
+    step: '02',
     title: '协议与网关',
     desc: 'HTTP 表达方法与状态码，反向代理管理连接池与健康检查。',
     links: [
@@ -144,9 +32,9 @@ const requestChain = [
     ],
   },
   {
-    step: 'STEP 03',
+    step: '03',
     title: '流量与副作用保护',
-    desc: '通过截止时间、有界重试、幂等键与限流把局部故障关进笼子。',
+    desc: '限制重试和并发，用幂等键避免重复写入。',
     links: [
       { label: '超时重试', href: '/reliability/timeout-retry/' },
       { label: '幂等', href: '/reliability/idempotency/' },
@@ -154,7 +42,7 @@ const requestChain = [
     ],
   },
   {
-    step: 'STEP 04',
+    step: '04',
     title: '缓存与热点防线',
     desc: 'Redis 降低回源压力，同时处理失效窗口、击穿与内存淘汰。',
     links: [
@@ -163,7 +51,7 @@ const requestChain = [
     ],
   },
   {
-    step: 'STEP 05',
+    step: '05',
     title: '事务与持久化存储',
     desc: 'MySQL / PostgreSQL 维护数据不变量，DuckDB 承接离线与本地分析。',
     links: [
@@ -173,8 +61,8 @@ const requestChain = [
     ],
   },
   {
-    step: 'STEP 06',
-    title: '系统资源与观测闭环',
+    step: '06',
+    title: '系统资源与观测',
     desc: '用 Linux 资源指标与可观测性时间线定位耗时最终落在哪一层。',
     links: [
       { label: '故障排查', href: '/linux/troubleshooting/' },
@@ -191,7 +79,7 @@ const symptoms = [
     links: [
       { label: '系统化故障排查', href: '/linux/troubleshooting/' },
       { label: '可观测性', href: '/reliability/observability/' },
-      { label: 'pidstat 点读', href: '/linux/sysstat-pidstat/' },
+      { label: 'pidstat 点读', href: '/linux/sysstat-pidstat/#output' },
     ],
   },
   {
@@ -204,9 +92,9 @@ const symptoms = [
   },
   {
     q: 'MySQL 慢查询或索引未命中预期',
-    hint: '先用 EXPLAIN ANALYZE 核对估算与实际扫描行数',
+    hint: '先查慢日志和锁等待，用 EXPLAIN 看计划。确认成本与副作用后，再在受控环境用 EXPLAIN ANALYZE。',
     links: [
-      { label: 'EXPLAIN 点读', href: '/mysql/explain/' },
+      { label: 'EXPLAIN 点读', href: '/mysql/explain/#output' },
       { label: '慢查询日志', href: '/mysql/slow-query-log/' },
       { label: '低基数索引', href: '/mysql/low-dimension-index/' },
     ],
@@ -229,10 +117,18 @@ const symptoms = [
     ],
   },
   {
-    q: '发布期间偶发 502 / 重复扣款副作用',
-    hint: '检查优雅停机连接排空与写接口幂等唯一约束',
+    q: '发布期间偶发 502',
+    hint: '对齐代理错误日志与实例摘流时间，确认连接是否排空',
     links: [
       { label: '优雅停机', href: '/reliability/graceful-shutdown/' },
+      { label: '反向代理', href: '/network/reverse-proxy/' },
+    ],
+  },
+  {
+    q: '支付超时后出现重复扣款',
+    hint: '先按业务单号查单，核对重试是否复用同一幂等键，避免再次扣款',
+    links: [
+      { label: '超时与重试', href: '/reliability/timeout-retry/' },
       { label: '幂等设计', href: '/reliability/idempotency/' },
     ],
   },
@@ -240,135 +136,96 @@ const symptoms = [
 ---
 
 <div class="ssn-home not-content">
-  <!-- Hero -->
   <section class="ssn-hero">
-    <div class="ssn-hero-pill">
-      <span>7 大服务端核心专题</span>
-      <span>·</span>
-      <span>133 篇生产笔记</span>
-      <span>·</span>
-      <span>7 个浏览器交互沙盒</span>
+    <div>
+      <h1 id="_top">{Astro.locals.starlightRoute.entry.data.title}</h1>
+      <p>{sections.length} 条学习路径，{articleCount} 篇笔记，{totals.labs} 个交互实验。按故障找证据，按专题学原理。</p>
+      <button type="button" class="ssn-search" aria-haspopup="dialog">
+        <Icon name="magnifier" /> 搜索问题、命令或错误码…
+      </button>
+      <nav class="ssn-shortcuts" aria-label="常见问题">
+        <a href={to('/mysql/slow-query-log/')}>慢查询</a>
+        <a href={to('/linux/cgroups/#lab')}>CPU 限流</a>
+        <a href={to('/redis/cache-patterns/#lab')}>缓存击穿</a>
+        <a href="#symptoms">故障速查 ↓</a>
+      </nav>
     </div>
-    <h1 class="ssn-hero-title">
-      面向真实生产环境的<br />
-      <span>服务端系统与排障指南</span>
-    </h1>
-    <p class="ssn-hero-desc">
-      覆盖 MySQL、PostgreSQL、Redis、DuckDB、Linux、网络协议与服务可靠性工程。
-      不堆砌脱离场景的“万能参数”，而是讲清适用边界、失败方式与诊断证据，并配合浏览器交互沙盒、诊断输出点读和先猜再看自测，让你直接验证系统直觉。
-    </p>
-    <div class="ssn-hero-actions">
-      <a class="ssn-btn-primary" href={to('/reliability/timeout-retry/')}>
-        立即体验交互沙盒 →
-      </a>
-      <a class="ssn-btn-secondary" href="#topics">
-        浏览 7 大主题地图
-      </a>
-      <a class="ssn-btn-secondary" href="#symptoms">
-        按故障现象速查
-      </a>
+    <div class="ssn-trace">
+      <div class="ssn-trace-head"><strong>示例链路 · 查询订单</strong><span>320 ms</span></div>
+      {trace.map(span => (
+        <a href={to(span.href)}>
+          <span>{span.name}</span>
+          <span aria-hidden="true"><i style={{ marginLeft: `${span.start / 3.2}%`, width: `${span.ms / 3.2}%` }}></i></span>
+          <span>{span.ms} ms</span>
+        </a>
+      ))}
+      <a class="ssn-trace-action" href={to('/mysql/explain/#output')}>数据库占用 78% 的时间，查看执行计划 →</a>
     </div>
-
-    <HomeProgressStrip
-      client:idle
-      totalDocs={133}
-      totalLabs={7}
-      totalTerms={GLOSSARY.length}
-    />
   </section>
-
-  <!-- Topics Grid -->
-  <section id="topics">
-    <div class="ssn-section-head">
-      <div>
-        <h2>7 大主题地图</h2>
-        <p>不必从头到尾顺序通读，按当前工作面临的存储、系统或稳定性问题切入即可。</p>
-      </div>
-    </div>
+  <HomeProgressStrip client:load pages={pages} totals={totals} />
+  <section class="ssn-section" id="topics">
+    <div class="ssn-section-head"><h2>专题学习</h2><a href="#chain">沿请求链路学习 ↓</a></div>
     <div class="ssn-topic-grid">
-      {topics.map((item) => (
-        <a class="ssn-topic-card" href={to(item.href)}>
-          <div class="ssn-topic-top">
-            <span class="ssn-topic-tag">{item.tag}</span>
-            <span class="ssn-topic-count">{item.count}</span>
-          </div>
-          <h3>{item.title}</h3>
-          <p>{item.desc}</p>
-          <div class="ssn-topic-foot">
-            <span>{item.highlight}</span>
-            <span>→</span>
-          </div>
+      {sections.map(topic => (
+        <a class="ssn-topic-card" href={to(`/${topic.slug}/`)}>
+          <Icon name={topic.icon} size="1.3rem" />
+          <strong>{topic.title}</strong><small>{topic.articles.length} 篇</small>
+          <span>{topic.summary}</span>
         </a>
+      ))}
+      <a class="ssn-topic-card ssn-topic-labs" href={to('/labs/')}>
+        <Icon name="rocket" size="1.3rem" /><strong>交互实验室</strong><small>→</small>
+        <span>{totals.labs} 个实验 · {activities.length - totals.labs} 份诊断点读</span>
+      </a>
+    </div>
+  </section>
+  <section class="ssn-section" id="symptoms">
+    <div class="ssn-section-head"><h2>按故障现象速查</h2><a href={to('/reliability/cases/')}>故障案例库 →</a></div>
+    <div class="ssn-symptoms">
+      {symptoms.map(item => (
+        <div>
+          <h3>{item.q}</h3>
+          <p>{item.hint}</p>
+          <div class="ssn-links">{item.links.map(link => <a href={to(link.href)}>{link.label}</a>)}</div>
+        </div>
       ))}
     </div>
   </section>
-
-  <!-- Interactive Labs -->
-  <section id="labs">
-    <div class="ssn-section-head">
-      <div>
-        <h2>交互实验室与诊断点读</h2>
-        <p>把容易误判的并发、重试、裁剪与限流机制做成浏览器实时推演，拖动参数立即看到后果。</p>
-      </div>
-    </div>
-    <div class="ssn-lab-grid">
-      {labs.map((lab) => (
-        <a class="ssn-lab-card" href={to(lab.href)}>
-          <div class="ssn-lab-card-meta">
-            <span class="ssn-badge ssn-badge-emerald">{lab.topic}</span>
-            <span class="ssn-subtitle">{lab.type}</span>
-          </div>
-          <h3>{lab.title}</h3>
-          <p>{lab.desc}</p>
-        </a>
+  <section class="ssn-section" id="labs">
+    <div class="ssn-section-head"><h2>交互实验与诊断点读</h2><a href={to('/labs/')}>打开实验室 →</a></div>
+    <div class="ssn-directory">
+      {activities.map(item => (
+        <a href={item.href}><span>{item.topic} · {item.kind === 'lab' ? '实验' : '点读'}</span><strong>{item.title}</strong><span aria-hidden="true">→</span></a>
       ))}
     </div>
   </section>
-
-  <!-- Request Chain -->
-  <section id="chain">
-    <div class="ssn-section-head">
-      <div>
-        <h2>沿一次真实请求链路学习</h2>
-        <p>从客户端发起请求到落库与监控告警，串联起跨层协作关系。</p>
-      </div>
-    </div>
-    <div class="ssn-chain">
-      {requestChain.map((node) => (
-        <div class="ssn-chain-step">
-          <span class="ssn-chain-num">{node.step}</span>
-          <strong>{node.title}</strong>
+  <section class="ssn-section" id="chain">
+    <h2>跟随一次请求，理解各层如何协作</h2>
+    <ol class="ssn-chain">
+      {requestChain.map(node => (
+        <li>
+          <h3><span>{node.step}</span>{node.title}</h3>
           <p>{node.desc}</p>
-          <div class="ssn-chain-links">
-            {node.links.map((lk) => (
-              <a href={to(lk.href)}>{lk.label}</a>
-            ))}
-          </div>
-        </div>
+          <div class="ssn-links">{node.links.map(link => <a href={to(link.href)}>{link.label}</a>)}</div>
+        </li>
       ))}
-    </div>
-  </section>
-
-  <!-- Symptoms -->
-  <section id="symptoms">
-    <div class="ssn-section-head">
-      <div>
-        <h2>按生产故障现象速查</h2>
-        <p>遇到线上异常时，先从对应现象进入第一组排查证据。</p>
-      </div>
-    </div>
-    <div class="ssn-symptom-grid">
-      {symptoms.map((sym) => (
-        <div class="ssn-symptom-card">
-          <div class="ssn-symptom-q">{sym.q}</div>
-          <div class="ssn-symptom-hint">{sym.hint}</div>
-          <div class="ssn-chain-links">
-            {sym.links.map((lk) => (
-              <a href={to(lk.href)}>{lk.label}</a>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    </ol>
   </section>
 </div>
+
+<script>
+  document.querySelector('.ssn-search')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    document.querySelector<HTMLButtonElement>('site-search [data-open-modal]')?.click();
+    const dialog = document.querySelector('site-search dialog[open]');
+    if (!dialog || dialog.querySelector('input') || import.meta.env.DEV) return;
+    const observer = new MutationObserver(() => {
+      const input = dialog.querySelector('input');
+      if (!input) return;
+      observer.disconnect();
+      if (dialog.hasAttribute('open')) input.focus();
+    });
+    observer.observe(dialog, { childList: true, subtree: true });
+    dialog.addEventListener('close', () => observer.disconnect(), { once: true });
+  });
+</script>

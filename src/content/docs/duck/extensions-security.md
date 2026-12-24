@@ -59,4 +59,4 @@ Parquet、CSV、JSON 和压缩文件来自不可信来源时，同样应视为�
 
 ## 继续阅读
 
-远程访问与 Secret 配置参见[对象存储查询](./object-storage/)；表格式扩展和 Catalog 凭据参见[Lakehouse 表格式](./lakehouse-formats/)。
+远程访问与 Secret 配置参见[对象存储查询](../object-storage/)；表格式扩展和 Catalog 凭据参见[Lakehouse 表格式](../lakehouse-formats/)。

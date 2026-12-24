@@ -24,6 +24,10 @@ description: 使用 EXPLAIN 比较估算行数、实际行数、Buffers 和节�
 
 `description` 应直接说明文章解决的问题，避免“本文介绍”“一些笔记”等无检索价值的表达。
 
+普通文章用 `.md`，需要引入交互组件时用 `.mdx`。可通过 `level`（入门、进阶、深入）和 `appliesTo`（适用版本或环境）补充标题下方的阅读提示。
+
+包含交互实验或诊断点读时，在 Frontmatter 中用 `lab` 或 `output` 填写入口标题，并设置 `sidebar.badge`。首页和实验室会自动收录。每页最多放一个 `#lab`、一个 `#output` 和一个 `#quiz`，确保快捷链接能定位；不同文章的 `PredictQuiz` 必须使用不同的 `id`。
+
 一篇生产专题通常包含：
 
 1. 问题、适用范围和明确的不适用场景。
@@ -69,7 +73,7 @@ description: 使用 EXPLAIN 比较估算行数、实际行数、Buffers 和节�
 2. 加入该主题的 `index.md`，并说明建议阅读位置。
 3. 从最相关的现有文章建立必要交叉链接。
 
-使用相对链接连接站内 Markdown 页面。链接目录路由时保留结尾 `/`，例如 `../reliability/timeout-retry/`。不要创建只能通过搜索发现的孤立页面。
+按发布后的目录路由计算站内相对链接，保留结尾 `/`。例如从 `mysql/explain.mdx` 链接同主题文章用 `../slow-query-log/`，跨主题用 `../../reliability/timeout-retry/#lab`。从 `mysql/index.md` 导读链接本主题文章则用 `./slow-query-log/`。不要创建只能通过搜索发现的孤立页面。
 
 ## 语言与格式
 
@@ -90,7 +94,7 @@ bun run build
 git diff --check
 ```
 
-然后检查新增或修改页面：
+`bun run build` 包含构建前的 `bun run verify` 和构建后的 `bun run verify:site`。用 `bun run preview` 检查搜索和新增或修改的页面：
 
 - 标题、目录、表格和代码块在桌面与移动宽度下可读。
 - 所有内部链接、静态资源和锚点可访问。

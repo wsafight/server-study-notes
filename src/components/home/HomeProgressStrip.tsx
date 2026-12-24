@@ -1,74 +1,42 @@
-import { useEffect, useState } from 'react';
-import {
-  loadProgress,
-  PROGRESS_EVENT,
-  resetProgress,
-  type StudyProgress,
-} from '../../lib/progress';
+import { resetProgress, useProgress } from '../../lib/progress';
 
-interface HomeProgressStripProps {
-  totalDocs: number;
-  totalLabs: number;
-  totalTerms: number;
+interface Props {
+  pages: Record<string, string>;
+  totals: { labs: number; terms: number; quizzes: number };
 }
 
-export default function HomeProgressStrip({
-  totalDocs,
-  totalLabs,
-  totalTerms,
-}: HomeProgressStripProps) {
-  const [progress, setProgress] = useState<StudyProgress | null>(null);
-
-  useEffect(() => {
-    const sync = () => setProgress(loadProgress());
-    sync();
-    window.addEventListener(PROGRESS_EVENT, sync);
-    return () => window.removeEventListener(PROGRESS_EVENT, sync);
-  }, []);
-
-  const docsDone = progress?.completedPages.length ?? 0;
-  const labsDone = progress?.exploredLabs.length ?? 0;
-  const termsDone = progress?.exploredTerms.length ?? 0;
-  const quizzesDone = progress?.solvedQuizzes.length ?? 0;
-  const hasAny = docsDone + labsDone + termsDone + quizzesDone > 0;
+export default function HomeProgressStrip({ pages, totals }: Props) {
+  const { progress, temporary } = useProgress();
+  const known = (slug: string) => Object.hasOwn(pages, slug);
+  const recent = progress.recent.filter(known);
+  const favorites = progress.favorites.filter(known);
+  const completed = progress.completedPages.filter(known).length;
+  const link = (slug: string) => (
+    <a key={slug} href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${slug}/`}>{pages[slug]}</a>
+  );
+  if (!recent.length && !favorites.length && !completed && !progress.exploredLabs.length &&
+      !progress.exploredTerms.length && !progress.attemptedQuizzes.length && !progress.solvedQuizzes.length) return null;
 
   return (
-    <div className="ssn-home-stats not-content">
-      <div className="ssn-stat-tile">
-        <span className="ssn-stat-label">已学完笔记</span>
-        <strong className="ssn-stat-value is-emerald">
-          {docsDone} <span>/ {totalDocs}</span>
-        </strong>
-      </div>
-      <div className="ssn-stat-tile">
-        <span className="ssn-stat-label">已体验交互沙盒</span>
-        <strong className="ssn-stat-value is-sky">
-          {labsDone} <span>/ {totalLabs}</span>
-        </strong>
-      </div>
-      <div className="ssn-stat-tile">
-        <span className="ssn-stat-label">已解锁术语与自测</span>
-        <strong className="ssn-stat-value is-amber">
-          {termsDone + quizzesDone} <span>/ {totalTerms + 5}</span>
-        </strong>
-      </div>
-      <div className="ssn-stat-tile ssn-stat-action">
-        <div>
-          <span className="ssn-stat-label">本地学习档案</span>
-          <div className="ssn-stat-sub">
-            {hasAny ? '进度自动保存在浏览器' : '阅读任意文章可标记已学完'}
-          </div>
+    <aside className="ssn-history" data-pagefind-ignore>
+      {recent.length > 0 && <div>继续阅读　{link(recent[0])}</div>}
+      <details>
+        <summary>学习记录与收藏</summary>
+        <div className="ssn-records">
+          <span>阅读（含导读） {completed}/{Object.keys(pages).length}</span>
+          <span>实验 {progress.exploredLabs.length}/{totals.labs}</span>
+          <span>术语 {progress.exploredTerms.length}/{totals.terms}</span>
+          <span>自测通过 {progress.solvedQuizzes.length}/{totals.quizzes} · 首答正确 {progress.firstCorrect.length}</span>
         </div>
-        {hasAny && (
-          <button
-            type="button"
-            className="ssn-ghost-btn"
-            onClick={() => resetProgress()}
-          >
-            重置
-          </button>
-        )}
-      </div>
-    </div>
+        {favorites.length > 0 && <div className="ssn-records"><strong>收藏</strong>{favorites.map(link)}</div>}
+        {recent.length > 0 && <div className="ssn-records"><strong>最近阅读</strong>{recent.map(link)}</div>}
+        <div className="ssn-records">
+          {temporary ? '无法持久保存记录' : '记录仅保存在当前浏览器'}
+          <button className="ssn-ghost-btn" type="button" onClick={() => {
+            if (window.confirm('清除本地阅读进度、最近阅读、收藏和自测记录？此操作无法撤销。')) resetProgress();
+          }}>清除记录</button>
+        </div>
+      </details>
+    </aside>
   );
 }

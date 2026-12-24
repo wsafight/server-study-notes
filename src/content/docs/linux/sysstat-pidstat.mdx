@@ -1,6 +1,11 @@
 ---
 title: 使用 pidstat 分析进程性能
 description: 按进程与线程观察 CPU、内存、I/O 和上下文切换，定位系统异常的来源。
+level: 入门
+appliesTo: Linux · sysstat
+output: pidstat 线程调度与上下文切换
+sidebar:
+  badge: 点读
 ---
 
 import AnnotatedOutput from '../../../components/ui/AnnotatedOutput';
@@ -19,21 +24,21 @@ pidstat -u 1 5
 
 ```bash
 # 内存与缺页（定位频繁分配或 Swap 换入）
-pidstat -r 1
+pidstat -r 1 5
 
 # 磁盘 I/O（定位日志暴写或数据库刷盘）
-pidstat -d 1
+pidstat -d 1 5
 
 # 主动与被动上下文切换（定位锁竞争或 CPU 抢占）
-pidstat -w 1
+pidstat -w 1 5
 
 # 指定进程并展开全部线程（生产定位热点线程最常用）
-pidstat -u -r -d -w -t -p <pid> 1
+pidstat -u -r -d -w -t -p "$PID" 1 5
 ```
 
 ## 诊断输出点读
 
-点击下面 `pidstat -w -u 1` 输出中的关键列，观察如何区分“应用等锁/等 I/O”与“CPU 竞争被抢占”：
+先把 `PID` 设为目标进程号。下面是为教学合并的 CPU 和上下文切换列，实际工具可能分表输出。选择字段查看下一步如何区分锁等待、I/O 与 CPU 竞争。
 
 <AnnotatedOutput
   client:visible
@@ -47,15 +52,15 @@ pidstat -u -r -d -w -t -p <pid> 1
       id: 'wait-col',
       match: '14.00',
       label: '%wait 14.00%',
-      meaning: '任务已就绪但排队等待 CPU 调度的时间占比高达 14%，说明存在明显的 CPU 争抢或容器配额不足。',
+      meaning: '采样期间，任务处于就绪状态、等待 CPU 调度的时间占比为 14%。单次采样无法区分宿主机竞争和容器限流。',
       action: '同时核对 cgroup 的 cpu.stat（nr_throttled）以及宿主机 mpstat / runqueue 长度。',
     },
     {
       id: 'nvcswch',
       match: '8450.00',
       label: 'nvcswch/s 8450',
-      meaning: '每秒 8450 次被动上下文切换，通常是时间片用尽或被更高优先级任务抢占，反映线程数远大于可用核数。',
-      action: '收紧工作线程池/并发协程数，避免过多就绪线程互相抢占导致缓存失效与尾延迟抖动。',
+      meaning: '被动上下文切换可能来自时间片用尽或被抢占。单个计数不能证明线程池过大。',
+      action: '对照每核利用率、运行队列与容器配额。只有确认过度并发后，再小范围比较不同线程池大小。',
     },
     {
       id: 'cswch',

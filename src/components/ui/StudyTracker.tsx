@@ -1,48 +1,42 @@
-import { useEffect, useState } from 'react';
-import {
-  loadProgress,
-  PROGRESS_EVENT,
-  togglePageCompleted,
-  type StudyProgress,
-} from '../../lib/progress';
+import { useEffect } from 'react';
+import { recordVisit, toggleFavorite, togglePageCompleted, useProgress } from '../../lib/progress';
 
 export interface StudyTrackerProps {
   slug: string;
-  totalPages?: number;
+  totalPages: number;
 }
 
-export default function StudyTracker({ slug, totalPages = 133 }: StudyTrackerProps) {
-  const [progress, setProgress] = useState<StudyProgress | null>(null);
+export default function StudyTracker({ slug, totalPages }: StudyTrackerProps) {
+  const { progress, temporary } = useProgress();
 
   useEffect(() => {
-    const sync = () => setProgress(loadProgress());
-    sync();
-    window.addEventListener(PROGRESS_EVENT, sync);
-    return () => window.removeEventListener(PROGRESS_EVENT, sync);
-  }, []);
+    const visit = () => recordVisit(slug);
+    visit();
+    window.addEventListener('pageshow', visit);
+    return () => window.removeEventListener('pageshow', visit);
+  }, [slug]);
 
-  if (!slug || slug === '/' || slug === 'index') return null;
-
-  const completed = progress?.completedPages.includes(slug) ?? false;
-  const doneCount = progress?.completedPages.length ?? 0;
-  const labCount = progress?.exploredLabs.length ?? 0;
-  const quizCount = progress?.solvedQuizzes.length ?? 0;
+  const completed = progress.completedPages.includes(slug);
+  const favorite = progress.favorites.includes(slug);
+  const doneCount = progress.completedPages.length;
   const percent = Math.min(100, Math.round((doneCount / Math.max(1, totalPages)) * 100));
 
   return (
-    <div className="ssn-tracker not-content">
+    <div className="ssn-tracker not-content" data-pagefind-ignore>
       <div className="ssn-tracker-left">
         <button
           type="button"
+          aria-pressed={completed}
           onClick={() => togglePageCompleted(slug)}
           className={`ssn-tracker-btn ${completed ? 'is-done' : ''}`}
         >
-          <span>{completed ? '✓ 已标记学完本篇' : '○ 标记本篇已学完'}</span>
+          {completed ? '已学完' : '标记为已学完'}
         </button>
-        <span className="ssn-tracker-stats">
-          全站进度 {doneCount}/{totalPages}（{percent}%）
-          {labCount > 0 ? ` · 沙盒 ${labCount}` : ''}
-          {quizCount > 0 ? ` · 自测 ${quizCount}` : ''}
+        <button type="button" className="ssn-ghost-btn" aria-pressed={favorite} onClick={() => toggleFavorite(slug)}>
+          {favorite ? '取消收藏' : '收藏本页'}
+        </button>
+        <span role="status" className="ssn-tracker-stats">
+          {temporary ? '浏览器存储不可用，记录仅本页有效' : `已学 ${doneCount}/${totalPages} 页（含导读）`}
         </span>
       </div>
       <div className="ssn-tracker-bar" aria-hidden="true">

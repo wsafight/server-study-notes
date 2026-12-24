@@ -229,4 +229,4 @@ DuckDB 是进程内数据库，不是面向大量远程客户端的独立数据�
 
 ## 继续阅读
 
-接下来通过[查询与转换数据文件](./data-files/)处理 CSV、JSON 和 Parquet，再用[分析 SQL 模式](./analytical-sql/)练习窗口、去重和时序连接。遇到转换、金额或时区问题时，阅读[类型、NULL 与时间语义](./types-and-time/)；能够独立完成一次文件分析后，再进入[执行引擎与查询成本](./execution-engine/)。
+接下来通过[查询与转换数据文件](../data-files/)处理 CSV、JSON 和 Parquet，再用[分析 SQL 模式](../analytical-sql/)练习窗口、去重和时序连接。遇到转换、金额或时区问题时，阅读[类型、NULL 与时间语义](../types-and-time/)；能够独立完成一次文件分析后，再进入[执行引擎与查询成本](../execution-engine/)。

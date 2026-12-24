@@ -36,10 +36,15 @@ Each topic has a dedicated learning path:
 - [PostgreSQL](https://wsafight.github.io/server-study-notes/pgsql/)
 - [DuckDB](https://wsafight.github.io/server-study-notes/duck/)
 
+Try the [interactive labs and annotated output](https://wsafight.github.io/server-study-notes/labs/)
+or work through [incident cases](https://wsafight.github.io/server-study-notes/reliability/cases/)
+on deployment errors, duplicate charges, and cache stampedes. Reading history,
+bookmarks, and quiz progress stay in the current browser.
+
 ## Requirements
 
-- [Bun](https://bun.sh/) 1.4.0
-- Node.js 22.12 or later when running Astro through Node.js. CI uses Node.js 24.
+- [Bun](https://bun.sh/) 1.4.5
+- Node.js 24 (recommended to match CI)
 
 The repository uses Bun exclusively for dependency management. `bun.lock` is
 the source of truth for reproducible installs.
@@ -54,19 +59,23 @@ bun run dev
 ```
 
 Open <http://localhost:4321/server-study-notes/>.
+To test full-text search, run `bun run build` and then `bun run preview`.
+Pagefind builds its index during the production build, not in dev mode.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
 | `bun run dev` | Start the local development server |
-| `bun run build` | Run Astro checks and create the production build |
+| `bun run verify` | Check documentation metadata, sidebar coverage, and relative links |
+| `bun run build` | Run Astro and content checks, build the site, then verify the output |
+| `bun run verify:site` | Check links, assets, anchors, and duplicate IDs in `dist/` |
 | `bun run preview` | Preview the production build locally |
 | `bun outdated` | Check for dependency updates |
 
 ## Documentation
 
-Only Markdown under `src/content/docs/` is published. Each topic's `index.md`
+Only `.md` and `.mdx` files under `src/content/docs/` are published as articles. Each topic's `index.md`
 defines its learning path, `astro.config.mjs` defines the sidebar, and the
 top-level `docs/` directory is an unpublished historical archive.
 
@@ -79,7 +88,8 @@ safety notes, navigation updates, and pre-submission checks.
 ```text
 .
 |-- public/                     # Static assets copied as-is
-|-- src/content/docs/           # Published Markdown documentation
+|-- src/components/             # Homepage, labs, and reading tools
+|-- src/content/docs/           # Published Markdown and MDX documentation
 |-- src/content.config.ts       # Starlight content collection
 |-- src/styles/custom.css       # Site-specific styles
 |-- docs/README.md              # Status of unpublished legacy notes

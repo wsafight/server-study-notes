@@ -1,6 +1,8 @@
 ---
 title: MySQL 备份与恢复演练
 description: 根据 RPO、RTO 设计物理备份、逻辑备份和按时间点恢复，并持续验证可恢复性。
+level: 进阶
+appliesTo: MySQL 8.4 · InnoDB
 ---
 
 备份的目标不是生成文件，而是在规定时间内恢复到可接受的数据时间点。只有成功完成过恢复演练、校验结果且记录耗时的备份，才可以被视为有效。
@@ -35,6 +37,41 @@ PITR 通常由一个一致的全量备份，加上该备份之后连续保留的
 5. 通过受控切流恢复服务。
 
 binlog 缺失任何一段都可能使时间点恢复链断裂。具体解析方法参见[使用 mysqlbinlog 分析二进制日志](../binlog/)。
+
+## 隔离演练：恢复到错误修改之前
+
+准备两个全新的 MySQL 8.4 测试实例，分别作为源端和恢复端。不要使用已有数据库，也不要让应用连接它们。源端开启 binlog，两端均使用自动提交。先在两个终端分别查询 `SELECT @@server_uuid, @@port, @@log_bin;`，确认实例不同、源端记录日志。以下操作**会真实写入**，仅用于自建空库。
+
+在源端创建测试数据。若库名已存在，停止演练。
+
+```sql
+CREATE DATABASE lab_pitr;
+CREATE TABLE lab_pitr.orders (id INT PRIMARY KEY, amount INT NOT NULL) ENGINE=InnoDB;
+INSERT INTO lab_pitr.orders VALUES (1, 100), (2, 200);
+```
+
+保持源端无其他写入。用已有备份工具制作一致性全量备份，记录对应的 binlog 文件名和起始位置，保留从该位置开始的所有日志。先把备份还原到空的恢复端，确认有两行，金额合计 300。然后仅在**源端**逐条执行：
+
+```sql
+INSERT INTO lab_pitr.orders VALUES (3, 400);
+SHOW BINARY LOG STATUS;
+UPDATE lab_pitr.orders SET amount = 0 WHERE id = 2;
+SELECT COUNT(*) AS rows_seen, SUM(amount) AS total FROM lab_pitr.orders;
+```
+
+把 `SHOW BINARY LOG STATUS` 的文件名和位置记作停止边界。用 `mysqlbinlog` 只读检查日志，确认该位置在第三笔订单提交之后、错误更新事务之前；注意事务起始事件，不要截在事务中间。若有轮转，按顺序保留中间文件，位置只在对应文件内有效。
+
+在**恢复端**从备份位置按序重放到停止边界，不包含从停止位置开始的事件。重跑相同汇总并核对每一行：
+
+| 对照点 | 行数 | 金额合计 | 订单 2 金额 |
+| --- | ---: | ---: | ---: |
+| 仅还原备份 | 2 | 300 | 200 |
+| 正确重放 | 3 | 700 | 200 |
+| 源端误改后 | 3 | 500 | 0 |
+
+若日志缺段、事务边界不清或校验不符，不要切流，也不要继续向半恢复实例重复重放。保留失败证据，从干净实例重新演练。记录还原、重放和核验的实际耗时；最后销毁本次专用测试实例。
+
+参考：[MySQL 按事件位置恢复](https://dev.mysql.com/doc/refman/8.4/en/point-in-time-recovery-positions.html) · [PostgreSQL 时间点恢复对照](../../pgsql/backup-recovery/)。
 
 ## 备份安全
 

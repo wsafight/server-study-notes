@@ -28,10 +28,14 @@
 - [PostgreSQL](https://wsafight.github.io/server-study-notes/pgsql/)
 - [DuckDB](https://wsafight.github.io/server-study-notes/duck/)
 
+在[交互实验室](https://wsafight.github.io/server-study-notes/labs/)调整参数、逐字段查看诊断输出，
+或用[故障案例库](https://wsafight.github.io/server-study-notes/reliability/cases/)练习排查发布期间的 502、
+支付超时重复扣款和缓存击穿。阅读记录、收藏与自测进度保存在当前浏览器中。
+
 ## 环境要求
 
-- [Bun](https://bun.sh/) 1.4.0
-- 通过 Node.js 运行 Astro 时需要 Node.js 22.12 或更高版本，CI 使用 Node.js 24
+- [Bun](https://bun.sh/) 1.4.5
+- 推荐使用 Node.js 24，与 CI 保持一致
 
 项目统一使用 Bun 管理依赖，`bun.lock` 是可复现安装的唯一锁文件。
 
@@ -45,19 +49,23 @@ bun run dev
 ```
 
 浏览器访问 <http://localhost:4321/server-study-notes/>。
+测试全文搜索时，先运行 `bun run build`，再运行 `bun run preview`。
+Pagefind 在生产构建时生成搜索索引，开发模式不提供全文搜索。
 
 ## 常用命令
 
 | 命令 | 用途 |
 | --- | --- |
 | `bun run dev` | 启动本地开发服务器 |
-| `bun run build` | 执行 Astro 检查并生成生产构建 |
+| `bun run verify` | 校验文档元数据、侧边栏和相对链接 |
+| `bun run build` | 执行 Astro 和内容检查，构建网站并校验产物 |
+| `bun run verify:site` | 校验 `dist/` 中的链接、静态资源、锚点和重复 ID |
 | `bun run preview` | 本地预览生产构建 |
 | `bun outdated` | 检查可更新的依赖 |
 
 ## 文档维护
 
-只有 `src/content/docs/` 下的 Markdown 会发布到网站。每个一级主题的 `index.md` 组织学习路径，
+只有 `src/content/docs/` 下的 `.md` 和 `.mdx` 文件会作为文章发布。每个一级主题的 `index.md` 组织学习路径，
 `astro.config.mjs` 定义侧边栏，根目录 `docs/` 中的旧稿仅作历史归档。
 
 新增、修改或迁移文章前请阅读[贡献与写作规范](./CONTRIBUTING.md)，其中包含文章结构、版本说明、
@@ -68,7 +76,8 @@ bun run dev
 ```text
 .
 ├── public/                     # 原样复制的静态资源
-├── src/content/docs/           # 网站发布的 Markdown 文档
+├── src/components/             # 首页、实验和阅读工具
+├── src/content/docs/           # 网站发布的 Markdown 和 MDX 文档
 ├── src/content.config.ts       # Starlight 内容集合配置
 ├── src/styles/custom.css       # 网站自定义样式
 ├── docs/README.md              # 未发布旧稿的归档说明

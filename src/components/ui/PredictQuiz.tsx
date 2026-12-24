@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { markQuizSolved } from '../../lib/progress';
+import { useState } from 'react';
+import { recordAnswer } from '../../lib/progress';
 
 export interface QuizOption {
   label: string;
@@ -7,7 +7,7 @@ export interface QuizOption {
 }
 
 export interface PredictQuizProps {
-  id?: string;
+  id: string;
   badge?: string;
   subtitle?: string;
   question: string;
@@ -25,21 +25,19 @@ export default function PredictQuiz({
   correctIndex,
   explanation,
 }: PredictQuizProps) {
-  const fallbackId = useId();
-  const quizId = id ?? fallbackId;
+  const [first, setFirst] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const revealed = selected !== null;
   const isCorrect = selected === correctIndex;
 
   const handleSelect = (idx: number) => {
+    if (revealed) return;
     setSelected(idx);
-    if (idx === correctIndex) {
-      markQuizSolved(quizId);
-    }
+    setFirst(recordAnswer(id, idx === correctIndex));
   };
 
   return (
-    <div className="ssn-card ssn-quiz not-content">
+    <div id="quiz" tabIndex={-1} className="ssn-card ssn-quiz not-content">
       <div className="ssn-card-header">
         <div className="ssn-card-title-group">
           <span className="ssn-badge ssn-badge-accent">{badge}</span>
@@ -73,6 +71,8 @@ export default function PredictQuiz({
             <button
               key={opt.label}
               type="button"
+              disabled={revealed}
+              aria-pressed={isUserChoice}
               onClick={() => handleSelect(idx)}
               className={`ssn-quiz-option ${stateClass}`}
             >
@@ -88,9 +88,9 @@ export default function PredictQuiz({
       </div>
 
       {revealed && (
-        <div className={`ssn-quiz-result ${isCorrect ? 'is-correct' : 'is-hint'}`}>
+        <div role="status" className={`ssn-quiz-result ${isCorrect ? 'is-correct' : 'is-hint'}`}>
           <div className="ssn-quiz-result-title">
-            {isCorrect ? '判断准确' : '再核对一下真实机制'}
+            {first ? '首次作答' : '复习'} · {isCorrect ? '回答正确' : `正确答案是 ${options[correctIndex].label}`}
           </div>
           <p>{explanation}</p>
         </div>

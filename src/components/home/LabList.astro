@@ -1,0 +1,22 @@
+---
+import { getCatalog, to } from '../../lib/catalog';
+const { activities, totals } = await getCatalog();
+---
+
+<div class="ssn-home not-content">
+  <div class="ssn-lab-intro">
+    <a href={to('/')}>← 返回学习首页</a>
+    <h1 id="_top">{Astro.locals.starlightRoute.entry.data.title}</h1>
+    <p>在浏览器里调节参数、对比结果，再读真实系统的排查方法。实验使用简化模型，不连接外部服务。</p>
+  </div>
+  {(['lab', 'output'] as const).map(kind => (
+    <section class="ssn-section" id={kind === 'lab' ? 'experiments' : 'diagnostics'}>
+      <h2>{kind === 'lab' ? `交互实验 · ${totals.labs}` : `诊断点读 · ${activities.length - totals.labs}`}</h2>
+      <div class="ssn-directory">
+        {activities.filter(item => item.kind === kind).map(item => (
+          <a href={item.href}><span>{item.topic}</span><strong>{item.title}</strong><span aria-hidden="true">→</span></a>
+        ))}
+      </div>
+    </section>
+  ))}
+</div>

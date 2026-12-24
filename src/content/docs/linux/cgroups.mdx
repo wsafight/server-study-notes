@@ -1,6 +1,12 @@
 ---
 title: 理解 cgroup 资源限制与 PSI
 description: 使用 cgroup v2 诊断 CPU、内存、I/O 和进程数限制，并通过 PSI 识别资源停顿。
+level: 进阶
+appliesTo: Linux · cgroup v2
+lab: 为什么 CPU 有空闲，任务仍在等待？
+output: cpu.stat 配额与限流计数
+sidebar:
+  badge: 实验
 ---
 
 import CgroupThrottleLab from '../../../components/labs/CgroupThrottleLab';
@@ -47,13 +53,13 @@ throttled_usec 94210000`}
       match: 'nr_periods 4820',
       label: 'nr_periods',
       meaning: '容器自启动以来经历的 CFS 调度周期总数（常见每周期 100ms）。',
-      action: '与 nr_throttled 做差值比对，计算单位时间内的节流周期占比。',
+      action: '对同一组采样两次。确认计数器未重置且 Δnr_periods 大于零，再计算 Δnr_throttled / Δnr_periods。',
     },
     {
       id: 'nr_throttled',
       match: 'nr_throttled 1690',
       label: 'nr_throttled',
-      meaning: '有 1690/4820（约 35%）个周期把配额提前吃光并被迫冻结，接口极易出现周期性尾延迟毛刺。',
+      meaning: '累计计数之比约为 35%，不能据此推断本次故障窗口或请求耗时中有 35% 在等待。',
       action: '核查 JVM/Go/Rust 运行时是否按宿主机核数而非容器 Limit 初始化线程数（如 GOMAXPROCS、GC 线程）。',
     },
     {
@@ -114,4 +120,4 @@ PSI 表示饱和与停顿，不直接给出根因。需要结合配额事件、�
 - 告警同时覆盖使用量、节流/回收事件、PSI 和用户 SLI。
 - 通过 CPU 突发、内存增长、I/O 压力和线程爆炸验证限制后的失败方式。
 
-cgroup 能限制故障范围，但不能替代应用内部的队列、并发和数据量上限。
+cgroup 能限制故障范围，但不能替代应用内部的[并发和队列上限](../../reliability/rate-limiting/)。核对 `cpu.max`、`cpu.stat` 和 `memory.events` 的字段时，参见 [Linux 内核 cgroup v2 文档](https://docs.kernel.org/admin-guide/cgroup-v2.html)。

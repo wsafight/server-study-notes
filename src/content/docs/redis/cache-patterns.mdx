@@ -1,6 +1,10 @@
 ---
 title: Redis 缓存模式与一致性
 description: 设计 Cache-Aside、TTL、失效与回源保护，并处理穿透、击穿和雪崩。
+level: 进阶
+lab: 热点键失效，数据库要查几次？
+sidebar:
+  badge: 实验
 ---
 
 import CacheStampedeLab from '../../../components/labs/CacheStampedeLab';
@@ -33,13 +37,13 @@ import Term from '../../../components/ui/Term';
   id="redis-cache-write-order"
   question="在 Cache-Aside 模式下，为什么写路径通常推荐「先更新数据库，再删除缓存」，而不是「先删除缓存，再更新数据库」？"
   options={[
-    { label: 'A', text: '先删缓存会导致 Redis 报错' },
-    { label: 'B', text: '先删缓存时，在 DB 写入尚未提交的窗口内，并发读请求极易把旧值重新回填进缓存，导致长时间脏数据' },
+    { label: 'A', text: '先删缓存时，在 DB 写入尚未提交的窗口内，并发读请求极易把旧值重新回填进缓存，导致长时间脏数据' },
+    { label: 'B', text: '先删缓存会导致 Redis 报错' },
     { label: 'C', text: '先更新数据库可以保证 Redis 和数据库强一致' },
     { label: 'D', text: '删除缓存比更新缓存更节省网络带宽' },
   ]}
-  correctIndex={1}
-  explanation="先删缓存后，DB 写入通常比读慢得多，期间任何并发读都会把旧值写回缓存并一直留到 TTL 过期。先更新 DB 再删缓存虽然理论上也有极窄的并发窗口，但在生产中发生概率低几个数量级。"
+  correctIndex={0}
+  explanation="先删缓存时，并发读可能在数据库提交前读到旧值，随后回填。先提交再删能避开这条时序，但提交前已读到旧值的慢请求仍可能在删除后回填。还要处理删除失败、读副本延迟和过期上限。"
 />
 
 锁本身也可能失败，因此等待者需要超时和降级路径，不能无限阻塞。

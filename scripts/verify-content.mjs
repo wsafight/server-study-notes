@@ -63,7 +63,6 @@ const stats = {
   mdxCount: 0,
   missingDescription: [],
   shortDocs: [],
-  brokenLinks: [],
   missingImages: [],
 };
 
@@ -91,7 +90,7 @@ for (const file of docFiles) {
     stats.shortDocs.push({ rel, len: cleanBody.length });
   }
 
-  if (slug !== 'index' && !sidebarSlugs.has(slug)) {
+  if (data.template !== 'splash' && !sidebarSlugs.has(slug)) {
     errors.push(`[sidebar] 孤儿文档未加入 astro.config.mjs 侧边栏: ${slug} (${rel})`);
   }
 
@@ -120,19 +119,9 @@ for (const file of docFiles) {
         errors.push(`[image] 图片不存在: ${rel} -> ${rawTarget}`);
       }
     } else if (rawTarget.startsWith('./') || rawTarget.startsWith('../')) {
-      const resolvedDir = path.basename(file).startsWith('index.')
-        ? path.dirname(file)
-        : path.dirname(file);
-      const targetBase = path.resolve(resolvedDir, rawTarget);
-      const relTarget = path.relative(DOCS_DIR, targetBase).replace(/\\/g, '/').replace(/\/$/, '').replace(/\.(md|mdx)$/, '');
-      if (relTarget && !slugSet.has(relTarget) && !fs.existsSync(targetBase)) {
-        // Starlight page URLs are directory-style: /topic/page/ so ../other resolves relative to page dir
-        const fromPageDir = path.resolve(DOCS_DIR, slug, rawTarget);
-        const relFromPage = path.relative(DOCS_DIR, fromPageDir).replace(/\\/g, '/').replace(/\/$/, '').replace(/\.(md|mdx)$/, '');
-        if (!slugSet.has(relFromPage)) {
-          stats.brokenLinks.push(`${rel} -> ${rawTarget}`);
-          errors.push(`[link] 内部链接失效: ${rel} -> ${rawTarget}`);
-        }
+      const destination = path.posix.join(slug === 'index' ? '' : slug, rawTarget).replace(/\/$/, '');
+      if (destination !== '.' && !slugSet.has(destination)) {
+        errors.push(`[link] 内部链接失效: ${rel} -> ${rawTarget} (${destination})`);
       }
     }
   }

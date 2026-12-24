@@ -49,8 +49,8 @@ mysqldumpslow -s t -t 10 -g 'left join' /var/log/mysql/mysql-slow.log
 ## 分析流程
 
 1. 按总耗时、频率、平均/最大耗时和扫描行数排序。
-2. 取真实参数，在安全环境查看 `EXPLAIN ANALYZE`。
-3. 对照业务请求、锁等待、CPU、I/O 和 Buffer Pool 指标。
+2. 用有代表性的脱敏参数查看 [EXPLAIN 执行计划](../explain/#output)。`EXPLAIN ANALYZE` 会实际执行语句，仅在受控环境评估开销和副作用后使用。
+3. 对照业务请求、[锁等待与等待事件](../performance-schema/)、CPU、I/O 和 Buffer Pool 指标。
 4. 优化后继续采样，确认累计成本和尾延迟都下降。
 
 云数据库通常提供慢 SQL 聚合页面，但仍要确认采样范围、归一化规则和保留周期。

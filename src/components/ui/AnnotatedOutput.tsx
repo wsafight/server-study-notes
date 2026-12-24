@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { tokenizeLine, type OutputAnnotation } from '../../lib/outputTokens';
 
 export type { OutputAnnotation };
@@ -20,8 +20,12 @@ export default function AnnotatedOutput({
 }: AnnotatedOutputProps) {
   const [activeId, setActiveId] = useState<string | null>(annotations[0]?.id ?? null);
   const [seenIds, setSeenIds] = useState<string[]>(annotations[0] ? [annotations[0].id] : []);
-  const [copied, setCopied] = useState(false);
+  const [message, setMessage] = useState('');
+  const terminal = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
 
   const activeAnn = annotations.find((item) => item.id === activeId) ?? null;
   const lines = useMemo(
@@ -32,33 +36,36 @@ export default function AnnotatedOutput({
   const handleSelect = (ann: OutputAnnotation) => {
     setActiveId(ann.id);
     setSeenIds((prev) => (prev.includes(ann.id) ? prev : [...prev, ann.id]));
+    const viewport = terminal.current;
+    const token = viewport?.querySelector<HTMLElement>(`[data-token="${CSS.escape(ann.id)}"]`);
+    if (!viewport || !token) return;
+    const offset = token.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
+    viewport.scrollLeft += offset - Math.max(8, (viewport.clientWidth - token.offsetWidth) / 2);
   };
 
-  const handleCopy = async () => {
-    const content = command ? `${command}\n${output.trimEnd()}` : output.trimEnd();
+  const handleCopy = async (content: string, label: string) => {
     try {
       await navigator.clipboard.writeText(content);
-      setCopied(true);
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
-        setCopied(false);
-        timerRef.current = null;
-      }, 1500);
+      setMessage(`${label}已复制`);
     } catch {
-      // Ignore clipboard errors in restricted environments
+      setMessage('无法访问剪贴板，请选中文字手动复制');
     }
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setMessage(''), 3000);
   };
 
   return (
-    <div className="ssn-card ssn-annotated not-content">
+    <div id="output" tabIndex={-1} className="ssn-card ssn-annotated not-content">
       <div className="ssn-card-header">
         <div className="ssn-card-title-group">
           <span className="ssn-badge ssn-badge-amber">{badge}</span>
           <span className="ssn-card-title">{title}</span>
         </div>
-        <button type="button" className="ssn-ghost-btn" onClick={handleCopy}>
-          {copied ? '已复制 ✓' : '复制输出'}
-        </button>
+        <div className="ssn-segmented">
+          {command && <button type="button" className="ssn-ghost-btn" onClick={() => handleCopy(command, '命令')}>复制命令</button>}
+          <button type="button" className="ssn-ghost-btn" onClick={() => handleCopy(output.trimEnd(), '输出')}>复制输出</button>
+        </div>
+        <span role="status">{message}</span>
       </div>
 
       {command && (
@@ -78,6 +85,7 @@ export default function AnnotatedOutput({
               key={ann.id}
               type="button"
               onClick={() => handleSelect(ann)}
+              aria-pressed={isSelected}
               className={`ssn-chip ${isSelected ? 'is-active' : isSeen ? 'is-seen' : ''}`}
             >
               <span>{ann.label}</span>
@@ -87,7 +95,7 @@ export default function AnnotatedOutput({
         })}
       </div>
 
-      <div className="ssn-terminal" role="region" aria-label={title}>
+      <div className="ssn-terminal" ref={terminal} role="region" tabIndex={0} aria-label={title}>
         {lines.map((segments, lineIdx) => (
           <div key={lineIdx} className="ssn-terminal-line">
             <span className="ssn-line-no">{lineIdx + 1}</span>
@@ -100,6 +108,8 @@ export default function AnnotatedOutput({
                 return (
                   <button
                     key={segIdx}
+                    data-token={seg.annotation.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => handleSelect(seg.annotation!)}
                     className={`ssn-token ${isSelected ? 'is-active' : ''}`}
@@ -115,7 +125,7 @@ export default function AnnotatedOutput({
       </div>
 
       {activeAnn && (
-        <div className="ssn-drawer">
+        <div className="ssn-drawer" aria-live="polite">
           <div className="ssn-drawer-head">
             <code className="ssn-drawer-code">{activeAnn.label}</code>
             <span className="ssn-drawer-match">匹配片段：{activeAnn.match}</span>

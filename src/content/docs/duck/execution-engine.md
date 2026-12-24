@@ -3,7 +3,7 @@ title: DuckDB 执行引擎与查询成本
 description: 从向量化执行、流水线、阻塞算子、统计估算和存储裁剪理解 DuckDB 查询为何快或为何耗尽资源。
 ---
 
-如果还没有完成建表和文件查询，先运行[DuckDB 入门](./intro/)中的示例。本文不会要求你记住数据库内核代码，而是从一条已经能运行的 SQL 出发，逐层解释它为什么快、什么时候会变慢。
+如果还没有完成建表和文件查询，先运行[DuckDB 入门](../intro/)中的示例。本文不会要求你记住数据库内核代码，而是从一条已经能运行的 SQL 出发，逐层解释它为什么快、什么时候会变慢。
 
 面对一条分析 SQL，先问三个问题：
 
@@ -250,4 +250,4 @@ ORDER BY revenue_cents DESC;
 
 ## 继续阅读
 
-[查询性能与资源控制](./query-optimization/)说明如何采集 Profile、设置边界并验证结果等价；[Parquet 布局](./parquet-layout/)继续展开 Row Group、排序和小文件成本；[可复现实验](./reproducible-lab/)提供完整的本地实验脚本。准备进入实现时，从[一条 SQL 的完整生命周期](./source-query-lifecycle/)建立调用地图，再阅读[向量化执行与 Pipeline](./source-vectorized-execution/)。
+[查询性能与资源控制](../query-optimization/)说明如何采集 Profile、设置边界并验证结果等价；[Parquet 布局](../parquet-layout/)继续展开 Row Group、排序和小文件成本；[可复现实验](../reproducible-lab/)提供完整的本地实验脚本。准备进入实现时，从[一条 SQL 的完整生命周期](../source-query-lifecycle/)建立调用地图，再阅读[向量化执行与 Pipeline](../source-vectorized-execution/)。

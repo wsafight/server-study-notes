@@ -71,4 +71,4 @@ S3 兼容服务还可能需要显式 Endpoint、Region、URL Style 和 TLS 设�
 
 ## 继续阅读
 
-需要表级快照和多引擎协议时进入[Lakehouse 表格式](./lakehouse-formats/)；扩展与凭据的隔离方式参见[扩展与安全边界](./extensions-security/)。
+需要表级快照和多引擎协议时进入[Lakehouse 表格式](../lakehouse-formats/)；扩展与凭据的隔离方式参见[扩展与安全边界](../extensions-security/)。

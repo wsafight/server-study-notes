@@ -85,4 +85,4 @@ FROM read_csv(
 
 ## 继续阅读
 
-输入转换规则参见[类型、NULL 与时间语义](./types-and-time/)；需要多引擎共享快照和并发提交时评估[Lakehouse 表格式](./lakehouse-formats/)。
+输入转换规则参见[类型、NULL 与时间语义](../types-and-time/)；需要多引擎共享快照和并发提交时评估[Lakehouse 表格式](../lakehouse-formats/)。

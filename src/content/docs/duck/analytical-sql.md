@@ -91,4 +91,4 @@ ASOF LEFT JOIN quotes AS q
 
 ## 继续阅读
 
-涉及金额、空值和时间窗口时参见[类型、NULL 与时间语义](./types-and-time/)；查询正确但成本过高时进入[查询性能与资源控制](./query-optimization/)。
+涉及金额、空值和时间窗口时参见[类型、NULL 与时间语义](../types-and-time/)；查询正确但成本过高时进入[查询性能与资源控制](../query-optimization/)。

@@ -210,6 +210,7 @@ export default defineConfig({
                 items: [
                   "reliability/graceful-shutdown",
                   "reliability/incident-response",
+                  "reliability/cases",
                 ],
               },
             ],
@@ -331,6 +332,15 @@ export default defineConfig({
                 ],
               },
               {
+                label: "集成、安全与数据流水线",
+                items: [
+                  "duck/embedding",
+                  "duck/extensions-security",
+                  "duck/postgres-integration",
+                  "duck/data-pipelines",
+                ],
+              },
+              {
                 label: "源码解析",
                 items: [
                   "duck/source-reading-guide",
@@ -341,26 +351,18 @@ export default defineConfig({
                   "duck/source-parquet-scan",
                 ],
               },
-              {
-                label: "集成、安全与数据流水线",
-                items: [
-                  "duck/embedding",
-                  "duck/extensions-security",
-                  "duck/postgres-integration",
-                  "duck/data-pipelines",
-                ],
-              },
             ],
           },
         ], {
-          exclude: ["/"],
+          exclude: ["/", "/labs/"],
         }),
         starlightImageZoom(),
       ],
       components: {
         Footer: "./src/components/starlight/Footer.astro",
+        PageTitle: "./src/components/starlight/PageTitle.astro",
       },
-      customCss: ["./src/styles/custom.css"],
+      customCss: ["./src/styles/custom.css", "./src/styles/home.css"],
     }),
     react(),
     mdx(),

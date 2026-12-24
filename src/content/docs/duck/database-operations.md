@@ -131,4 +131,4 @@ COMMIT;
 
 ## 继续阅读
 
-多连接与多进程边界参见[并发与事务](./concurrency-transactions/)；数据库作为应用组件时参见[在应用中嵌入 DuckDB](./embedding/)。
+多连接与多进程边界参见[并发与事务](../concurrency-transactions/)；数据库作为应用组件时参见[在应用中嵌入 DuckDB](../embedding/)。

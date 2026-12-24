@@ -270,4 +270,4 @@ SET memory_limit = '1GB';
 
 ## 继续阅读
 
-指标与基准方法参见[查询性能与资源控制](./query-optimization/)；将实验文件迁移到远程环境前阅读[对象存储查询](./object-storage/)。
+指标与基准方法参见[查询性能与资源控制](../query-optimization/)；将实验文件迁移到远程环境前阅读[对象存储查询](../object-storage/)。

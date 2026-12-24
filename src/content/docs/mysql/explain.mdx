@@ -1,6 +1,11 @@
 ---
 title: 使用 EXPLAIN 分析执行计划
 description: 解读 MySQL 的访问方式、扫描估算和附加操作，并用 EXPLAIN ANALYZE 校验实际执行。
+level: 进阶
+appliesTo: MySQL 8.0.18+
+output: EXPLAIN ANALYZE 执行计划
+sidebar:
+  badge: 点读
 ---
 
 import AnnotatedOutput from '../../../components/ui/AnnotatedOutput';
@@ -40,7 +45,11 @@ EXPLAIN FORMAT=JSON SELECT ...;
 
 ## 校验实际执行（EXPLAIN ANALYZE 点读）
 
-`EXPLAIN ANALYZE` 会真正执行查询，并返回每个节点的实际时间、行数和循环次数。点击下面输出中的关键字段，观察如何快速识别“估算失真”与“回表/排序瓶颈”：
+:::caution[注意：这条命令会执行查询]
+先从[慢查询日志](../slow-query-log/)确认 SQL 和参数，再查[锁与等待](../performance-schema/)，用普通 `EXPLAIN` 查看计划。只有确认成本、读写范围和副作用后，才在隔离测试库运行 `EXPLAIN ANALYZE`。不要直接复制到生产执行。
+:::
+
+以下是教学构造的执行计划，不是实测基准。先对比同一个节点的估算和实际行数，再提出需要验证的假设。
 
 <AnnotatedOutput
   client:visible
@@ -54,15 +63,15 @@ EXPLAIN FORMAT=JSON SELECT ...;
       id: 'est-vs-actual',
       match: 'rows=1820',
       label: '估算 rows=1820',
-      meaning: '优化器基于统计信息预估 customer_id=42 只命中 1820 行，但实际扫描了 48500 行（偏差 26 倍），典型的热点租户数据倾斜。',
-      action: '执行 ANALYZE TABLE 或为高倾斜列建立直方图；评估是否需要联合索引消除大结果集排序。',
+      meaning: '索引查找节点估算 1820 行，实际输出 48500 行，约为估算的 26.6 倍。这能证明估算偏小，不能单凭该差异断定租户数据倾斜。',
+      action: '比较多个 customer_id 的行数分布，核查统计信息和索引选择。若只有个别客户偏差大，再验证热点假设。',
     },
     {
       id: 'actual-scan',
       match: 'actual time=0.240..79.850 rows=48500 loops=1',
       label: '实际扫描 48500 行 / 79.85ms',
-      meaning: '95% 的耗时花在单列索引回表读取 48500 行，再在内存中排序取前 20 条。',
-      action: '将单列索引 (customer_id) 升级为联合索引 (customer_id, created_at) 或覆盖索引 (customer_id, created_at, amount)，直接按序扫描前 20 行即可停止。',
+      meaning: '单次索引查找输出 48500 行，最后一行在约 79.85 ms 后返回。该时间不能直接拆成回表、缓存和物理 I/O 的各自占比。',
+      action: '在测试副本比较 (customer_id) 与 (customer_id, created_at) 的执行计划，检查排序是否消失、实际读取行数是否减少，并评估写入成本。',
     },
     {
       id: 'sort-node',
@@ -74,6 +83,10 @@ EXPLAIN FORMAT=JSON SELECT ...;
   ]}
 />
 
-`EXPLAIN ANALYZE` 比估算计划更能发现基数估算偏差、循环放大和错误的连接顺序。由于查询会被实际执行，不要直接对未知成本的语句或有副作用的操作使用；应先在测试环境或受控数据范围内验证。
+## 如何复核优化收益
+
+固定一份脱敏的测试快照，分别挑选订单量大和订单量小的客户。记录索引定义、每个客户的订单数、计划中的 `rows` 与 `loops`，再在相同缓存条件下比较两个索引方案。若同一客户的创建时间可能重复，先用唯一键明确同时间订单的顺序，保证对照查询返回同一批数据。
 
 如果估算与实际差异很大，应检查统计信息、数据倾斜、相关列和参数分布，再决定更新统计信息、创建直方图、调整索引或改写查询。
+
+下一步：[索引设计与验证](../database-index/) · [PostgreSQL 执行计划对照](../../pgsql/explain/) · [MySQL EXPLAIN 参考手册](https://dev.mysql.com/doc/refman/8.4/en/explain.html)。

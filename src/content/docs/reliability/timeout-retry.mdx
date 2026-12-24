@@ -1,6 +1,10 @@
 ---
 title: 设计超时、重试与退避
 description: 为调用链分配端到端时间预算，并使用有界重试、指数退避和抖动避免故障放大。
+level: 入门
+lab: 重试会把流量放大多少？
+sidebar:
+  badge: 实验
 ---
 
 import RetryStormLab from '../../../components/labs/RetryStormLab';
@@ -27,7 +31,7 @@ import Term from '../../../components/ui/Term';
 
 适合重试的通常是短暂连接失败、明确的限流响应、部分网关错误或乐观并发冲突。语法错误、权限拒绝、参数校验失败和确定的业务拒绝不应重试。
 
-即使客户端没有收到响应，服务端操作也可能已经成功。只有具备[幂等语义](../idempotency/)或携带 <Term client:idle id="idempotency-key">幂等键</Term> 的操作，才可以安全自动重试。
+即使客户端没有收到响应，服务端操作也可能已经成功。确认操作具备[幂等语义](../idempotency/)，或下游会根据同一个 <Term client:idle id="idempotency-key">幂等键</Term> 持久化去重，再考虑自动重试。仅发送一个请求头无法保证安全。
 
 <PredictQuiz
   client:visible
@@ -35,17 +39,17 @@ import Term from '../../../components/ui/Term';
   question="支付服务调用下游扣款接口时，在 500ms 后触发客户端 Read Timeout（未收到响应体），此时最合理的默认策略是什么？"
   options={[
     { label: 'A', text: '立即自动重试 3 次，只要网络恢复就能扣款成功' },
-    { label: 'B', text: '绝不盲目重试：先确认请求是否携带幂等键，无幂等保障时改走查单/对账状态机' },
+    { label: 'B', text: '直接给用户返回扣款失败并立刻释放订单' },
     { label: 'C', text: '把超时调大到 30 秒，确保总能等到响应' },
-    { label: 'D', text: '直接给用户返回扣款失败并立刻释放订单' },
+    { label: 'D', text: '绝不盲目重试：先确认请求是否携带幂等键，无幂等保障时改走查单/对账状态机' },
   ]}
-  correctIndex={1}
+  correctIndex={3}
   explanation="客户端超时只说明在截止时间内没读到响应，完全无法证明服务端没有执行成功。无幂等键的写请求自动重试会导致重复扣款；应使用幂等键或在超时后进入不确定态，通过查单/异步对账收敛。"
 />
 
 ## 限制重试放大与交互推演
 
-三层服务各自重试 3 次，最坏可能让末端依赖收到 27 次尝试。应选择一层负责重试，并限制：
+假设有三层调用方，每层最多**尝试 3 次（含首次）**，每次都会调用下一层，且失败后用完所有次数。末端依赖最多收到 `3 × 3 × 3 = 27` 次请求。若配置的是**额外重试 3 次**，每层共尝试 4 次，上限就变成 `4 × 4 × 4 = 64`。核对网关、应用和 SDK 的计数口径，选择一层负责重试，并限制：
 
 - 最大尝试次数与最大累计时间。
 - 可以重试的错误类型。
@@ -54,7 +58,7 @@ import Term from '../../../components/ui/Term';
 
 <RetryStormLab client:visible />
 
-对大请求、批量写入和非幂等操作更要保守。
+试着切换“无故障”和“同步重试”。保持入口 1000 QPS，将失败率调到 50%，只额外重试一次，不设预算：平均流量为 1500 QPS。再把预算降到 10%，额外流量应降至 100 QPS。此时还要观察有多少请求最终失败。
 
 ## 指数退避与抖动
 
@@ -74,3 +78,5 @@ import Term from '../../../components/ui/Term';
 分别记录逻辑请求数、实际尝试数、重试原因、每次耗时和最终结果。只看最终成功率会掩盖一次请求背后的大量额外负载和 <Term client:idle id="tail-latency">尾延迟</Term> 恶化。
 
 通过故障注入验证慢响应、连接拒绝、响应中途断开、服务端成功但客户端超时和 `Retry-After`。目标是在依赖恢复时平滑恢复，而不是所有等待者同时冲击下游。
+
+如果多个服务一起重试，先查[反向代理配置](../../network/reverse-proxy/)与[限流策略](../rate-limiting/)。写入结果未知时，参照[支付超时案例](../cases/#支付超时后如何避免重复扣款)。延伸阅读：[AWS 关于超时、重试和抖动的实践](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/)。

@@ -1,9 +1,11 @@
 ---
 import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
 import StudyTracker from '../ui/StudyTracker';
+import { getStudyPages } from '../../lib/catalog';
 
 const slug = Astro.locals.starlightRoute.id;
+const pages = await getStudyPages();
 ---
 
-<StudyTracker client:idle slug={slug} />
+{pages.some(page => page.id === slug) && <StudyTracker client:idle slug={slug} totalPages={pages.length} />}
 <DefaultFooter />

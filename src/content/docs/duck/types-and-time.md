@@ -159,4 +159,4 @@ ORDER BY occurred_at, event_id;
 
 ## 继续阅读
 
-输入契约的落地方式参见[查询与转换数据文件](./data-files/)，批量任务中的质量闸门参见[可重跑数据流水线](./data-pipelines/)。
+输入契约的落地方式参见[查询与转换数据文件](../data-files/)，批量任务中的质量闸门参见[可重跑数据流水线](../data-pipelines/)。

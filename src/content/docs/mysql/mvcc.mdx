@@ -1,6 +1,11 @@
 ---
 title: 理解 InnoDB MVCC
 description: 从隐藏列、undo 版本链和 Read View 理解一致性读，并识别长事务带来的清理压力。
+level: 进阶
+appliesTo: MySQL 8.x · InnoDB
+lab: 两次读取，哪一个版本可见？
+sidebar:
+  badge: 实验
 ---
 
 import MvccReadViewLab from '../../../components/labs/MvccReadViewLab';
@@ -33,6 +38,30 @@ Read View 记录创建快照时仍活跃的事务范围。读取某个版本时�
 锁定读（`SELECT ... FOR UPDATE` / `LOCK IN SHARE MODE`）和写操作读取当前版本并参与加锁，不能用普通快照读的规则推断其结果。
 
 <MvccReadViewLab client:visible />
+
+## 双会话验证快照时机
+
+在独立的 MySQL 8.x 测试库打开两个连接。下面会建表并实际写入；若同名表已存在，立即停止并换一个空库。两边都使用自动提交模式，除表中明确开启的事务外，不留其他事务。
+
+```sql
+CREATE TABLE lab_balance (id INT PRIMARY KEY, balance INT NOT NULL) ENGINE=InnoDB;
+INSERT INTO lab_balance VALUES (1, 900);
+```
+
+按行执行，每步都等上一条完成。会话 A 使用 `SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;`，第二轮再换成 `READ COMMITTED`。
+
+| 步骤 | 会话 A | 会话 B |
+| --- | --- | --- |
+| 1 | `START TRANSACTION;` | `START TRANSACTION;` |
+| 2 | 等待 B 写入 | `UPDATE lab_balance SET balance = 800 WHERE id = 1;` |
+| 3 | `SELECT balance FROM lab_balance WHERE id = 1;`，得到 900 | 暂不提交 |
+| 4 | 等待 B 提交 | `COMMIT;` |
+| 5 | 再执行相同 SELECT，RR 得到 900，RC 得到 800 | 无操作 |
+| 6 | `COMMIT;` | 无操作 |
+
+两边结束事务后，用 `UPDATE lab_balance SET balance = 900 WHERE id = 1;` 恢复初始值再重跑。若语句阻塞或结果不符，先在两个会话分别 `ROLLBACK;`，检查连接是否切换、隔离级别和隐式提交。完成后仅清理本次创建的测试表，关闭两个连接。
+
+改成锁定读后，可能遇到记录锁或 <Term client:idle id="next-key-lock">临键锁</Term>。参照[锁定读示例](../exclusive-lock/)与[官方一致性读说明](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)区分这两类读取。
 
 <PredictQuiz
   client:visible

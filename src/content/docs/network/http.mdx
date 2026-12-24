@@ -1,6 +1,11 @@
 ---
 title: HTTP 请求语义与连接管理
 description: 理解 HTTP 方法、状态码、缓存、消息边界以及 HTTP/1.1、HTTP/2 和 HTTP/3 的取舍。
+level: 入门
+appliesTo: HTTP/1.1 · HTTP/2 · HTTP/3
+lab: 丢一个包，会阻塞多少请求？
+sidebar:
+  badge: 实验
 ---
 
 import NetworkHandshakeLab from '../../../components/labs/NetworkHandshakeLab';
@@ -45,7 +50,7 @@ HTTP 是请求与响应协议。可靠的 API 不只需要能够传输 JSON，�
 ## 连接与协议版本对比
 
 - HTTP/1.1 默认支持持久连接，但每条连接上的并发能力受限。
-- HTTP/2 在一条 TCP 连接上多路复用 Stream，并压缩请求头；但底层 TCP 丢包仍会触发 <Term client:idle id="hol-blocking">队头阻塞</Term>，连带拖慢同连接上的所有流。
+- HTTP/2 可以在同一 TCP 连接上多路复用 Stream。丢失的字节可能造成 <Term client:idle id="hol-blocking">队头阻塞</Term>，使缺口之后其他流的数据也要等待。
 - HTTP/3 基于 QUIC，在 UDP 上提供独立 Stream 和更灵活的连接迁移，但代理、网络和运维工具链需要兼容。
 
 <NetworkHandshakeLab client:visible />
@@ -56,15 +61,17 @@ HTTP 是请求与响应协议。可靠的 API 不只需要能够传输 JSON，�
   question="在高丢包移动弱网（例如 3%～5% 丢包）环境下，为什么 HTTP/2 的页面加载尾延迟有时反而不如 HTTP/1.1（6 条并行连接）或 HTTP/3？"
   options={[
     { label: 'A', text: 'HTTP/2 强制关闭了 TLS 会话复用' },
-    { label: 'B', text: 'HTTP/2 将所有并发流复用到单条 TCP 连接，一旦发生丢包，TCP 层的按序交付会阻塞整条连接上的全部流' },
-    { label: 'C', text: 'HTTP/2 的头部压缩（HPACK）会让单个请求体变大' },
+    { label: 'B', text: 'HTTP/2 的头部压缩（HPACK）会让单个请求体变大' },
+    { label: 'C', text: '同一 TCP 连接上的数据需要按序交付，缺口之后的其他流也可能被阻塞' },
     { label: 'D', text: 'HTTP/2 不支持 Keep-Alive 长连接' },
   ]}
-  correctIndex={1}
-  explanation="HTTP/2 消除了应用层队头阻塞，但把所有请求集中到单一 TCP 连接上。TCP 必须按字节序号顺序交付给应用层，单个包丢失会卡住同连接上已经到达的其他流的数据；HTTP/3（QUIC）则把流独立性下沉到了传输层。"
+  correctIndex={2}
+  explanation="HTTP/2 帧可以交错传输，但下层 TCP 仍按字节序交付。QUIC 可按流独立交付数据，不过多个流仍可能共用数据包和拥塞控制，实际耗时需要测量。"
 />
 
 协议升级不能修复慢应用、无上限响应或错误重试。应基于真实 RTT、丢包、连接数量、CPU 和客户端覆盖率比较。
+
+对照 [HTTP/2 的流与多路复用](https://www.rfc-editor.org/rfc/rfc9113.html#section-5)和 [HTTP/3 的流映射](https://www.rfc-editor.org/rfc/rfc9114.html#section-6)，检查实验中每个请求与底层连接的关系。
 
 ## 生产检查
 

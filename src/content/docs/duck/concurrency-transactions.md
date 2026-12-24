@@ -49,7 +49,7 @@ COMMIT;
 
 ## 数据库文件生命周期
 
-单个数据库文件便于分发，但复制正在写入的文件不一定得到一致快照。优先在 DuckDB 内执行受支持的导出、备份或 Checkpoint 流程；完整备份、升级和恢复步骤参见[数据库文件运维](./database-operations/)。
+单个数据库文件便于分发，但复制正在写入的文件不一定得到一致快照。优先在 DuckDB 内执行受支持的导出、备份或 Checkpoint 流程；完整备份、升级和恢复步骤参见[数据库文件运维](../database-operations/)。
 
 进程崩溃后的恢复依赖数据库文件和 WAL 状态。不要手工删除看似临时的伴随文件。为数据库目录预留写权限和磁盘空间，并测试强制终止、磁盘满和进程重启。
 
@@ -65,4 +65,4 @@ COMMIT;
 
 ## 继续阅读
 
-应用连接和任务限流参见[在应用中嵌入 DuckDB](./embedding/)；持久文件的恢复演练参见[数据库文件运维](./database-operations/)；需要进入行版本、Undo Buffer、WAL 与 Checkpoint 实现时继续阅读[存储与事务源码](./source-storage-transactions/)。
+应用连接和任务限流参见[在应用中嵌入 DuckDB](../embedding/)；持久文件的恢复演练参见[数据库文件运维](../database-operations/)；需要进入行版本、Undo Buffer、WAL 与 Checkpoint 实现时继续阅读[存储与事务源码](../source-storage-transactions/)。

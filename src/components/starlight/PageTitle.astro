@@ -1,0 +1,37 @@
+---
+import DefaultTitle from '@astrojs/starlight/components/PageTitle.astro';
+import { to } from '../../lib/catalog';
+
+const { entry, id } = Astro.locals.starlightRoute;
+const { data } = entry;
+const text = (entry.body ?? '').replace(/```[\s\S]*?```|<[^>]*>|^import .*$/gm, '');
+const minutes = Math.max(1, Math.ceil(text.replace(/\s+/g, '').length / 350));
+---
+
+{data.template !== 'splash' && <DefaultTitle />}
+{data.template !== 'splash' && id !== '404' && (
+  <div class="ssn-meta" data-pagefind-ignore>
+    <span>{id.includes('/') ? `约 ${minutes} 分钟阅读` : '专题导读'}</span>
+    {data.level && <span>{data.level}</span>}
+    {data.appliesTo && <span>{data.appliesTo}</span>}
+    {data.lab && <a href="#lab">进入实验</a>}
+    {data.output && <a href="#output">诊断点读</a>}
+    {entry.body?.includes('<PredictQuiz') && <a href="#quiz">自测</a>}
+    <a href={to('/labs/')}>全部实验</a>
+  </div>
+)}
+
+<script>
+  for (const table of document.querySelectorAll<HTMLTableElement>('.sl-markdown-content table:not(.not-content *)')) {
+    const observer = new ResizeObserver(() => {
+      if (table.scrollWidth > table.clientWidth) {
+        table.tabIndex = 0;
+        table.setAttribute('aria-description', '表格可左右滚动');
+      } else {
+        table.removeAttribute('tabindex');
+        table.removeAttribute('aria-description');
+      }
+    });
+    observer.observe(table);
+  }
+</script>
