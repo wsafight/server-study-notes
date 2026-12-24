@@ -16,11 +16,10 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: "服务端学习笔记",
+      title: "服务端工程手册",
       favicon: "/favicon.svg",
       logo: {
         src: "./src/assets/logo.svg",
-        alt: "服务端学习笔记",
       },
       social: [
         {
