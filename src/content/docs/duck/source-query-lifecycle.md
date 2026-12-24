@@ -224,7 +224,7 @@ Pipeline B: HashAggregate(Source) -> Order -> ResultCollector(Sink)
 
 在 Debug CLI 中对主干下断点：
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::Connection::Query'
 breakpoint set -r 'duckdb::Parser::ParseQuery'
 breakpoint set -r 'duckdb::Planner::CreatePlan'

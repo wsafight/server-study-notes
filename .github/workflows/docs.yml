@@ -23,7 +23,7 @@ jobs:
       - name: Install, build, and upload your site
         uses: withastro/action@v6
         with:
-          package-manager: bun@1.4.0
+          package-manager: bun@1.4.5
           node-version: 24
           # path: . # The root location of your Astro project inside the repository. (optional)
 

@@ -209,7 +209,7 @@ WHERE event_date >= DATE '2026-01-01';
 
 ## 推荐断点
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::ParquetScanFunction::GetFunctionSet'
 breakpoint set -r 'duckdb::ParquetMultiFileInfo::BindReader'
 breakpoint set -r 'duckdb::ParquetReader::TryInitializeScan'

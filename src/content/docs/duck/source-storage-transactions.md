@@ -202,7 +202,7 @@ con1.execute("COMMIT")
 
 具体隔离语义和冲突行为应结合[并发与事务边界](../concurrency-transactions/)中的可运行测试。源码调试可从这些断点开始：
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::RowGroup::Scan'
 breakpoint set -r 'duckdb::RowVersionManager::GetSelVector'
 breakpoint set -r 'duckdb::DuckTransactionManager::CommitTransaction'

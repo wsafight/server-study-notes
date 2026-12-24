@@ -3,11 +3,15 @@ title: 理解 InnoDB MVCC
 description: 从隐藏列、undo 版本链和 Read View 理解一致性读，并识别长事务带来的清理压力。
 ---
 
-MVCC（Multi-Version Concurrency Control）让读取者在多数情况下无需阻塞写入者。InnoDB 会保留记录的历史版本，并根据事务的 Read View 判断哪个版本可见。
+import MvccReadViewLab from '../../../components/labs/MvccReadViewLab';
+import PredictQuiz from '../../../components/ui/PredictQuiz';
+import Term from '../../../components/ui/Term';
+
+<Term client:idle id="mvcc">MVCC</Term>（Multi-Version Concurrency Control）让读取者在多数情况下无需阻塞写入者。InnoDB 会保留记录的历史版本，并根据事务的 <Term client:idle id="read-view">ReadView</Term> 判断哪个版本可见。
 
 ## 版本从哪里来
 
-InnoDB 聚簇索引记录包含用于事务处理的内部信息，其中包括最近修改该记录的事务标识，以及指向 undo 记录的回滚指针。更新一行时，新值写入当前记录，旧值通过 undo 信息形成可追溯的版本链。
+InnoDB 聚簇索引记录包含用于事务处理的内部隐藏列，其中包括最近修改该记录的事务标识（`DB_TRX_ID`），以及指向 undo 记录的回滚指针（`DB_ROLL_PTR`）。更新一行时，新值写入当前记录，旧值通过 undo 信息形成可追溯的版本链。
 
 undo 同时服务于两个目标：
 
@@ -22,11 +26,27 @@ Read View 记录创建快照时仍活跃的事务范围。读取某个版本时�
 
 快照时机与隔离级别有关：
 
-- `READ COMMITTED` 通常为每条一致性读语句创建 Read View。
+- `READ COMMITTED` 通常为每条一致性读语句重新创建 Read View。
 - `REPEATABLE READ` 通常从事务中的第一次一致性读开始复用同一个 Read View。
-- `START TRANSACTION WITH CONSISTENT SNAPSHOT` 可在支持的隔离级别下显式建立一致性快照。
+- `START TRANSACTION WITH CONSISTENT SNAPSHOT` 可在支持的隔离级别下显式立即建立一致性快照。
 
-锁定读和写操作读取当前版本并参与加锁，不能用普通快照读的规则推断其结果。
+锁定读（`SELECT ... FOR UPDATE` / `LOCK IN SHARE MODE`）和写操作读取当前版本并参与加锁，不能用普通快照读的规则推断其结果。
+
+<MvccReadViewLab client:visible />
+
+<PredictQuiz
+  client:visible
+  id="mysql-mvcc-rr-update"
+  question="在 InnoDB 的 REPEATABLE READ 下，事务 A 开启后先普通 SELECT 读到 balance = 100；此时事务 B 把同一行更新为 200 并提交。接下来事务 A 执行 UPDATE t SET balance = balance + 10 WHERE id = 1，最终该行 balance 是多少？"
+  options={[
+    { label: 'A', text: '110，因为 RR 事务内全程复用最初的 ReadView' },
+    { label: 'B', text: '210，因为 UPDATE 属于当前读，会读取最新已提交版本并加行锁' },
+    { label: 'C', text: '报错，提示序列化冲突（Serialization Failure）' },
+    { label: 'D', text: '取决于是否开启了 binlog' },
+  ]}
+  correctIndex={1}
+  explanation="普通 SELECT 是快照读，看的是 ReadView 里的 100；但 UPDATE 是当前读，会直接定位最新已提交版本 200 并加排他锁，所以写完结果是 210，且随后事务 A 再次普通 SELECT 也会看到自己修改后的 210。"
+/>
 
 ## 长事务为什么危险
 

@@ -3,7 +3,11 @@ title: 为 DuckDB 设计 Parquet 布局
 description: 通过列类型、Row Group、压缩、分区和文件大小改善 DuckDB 的 Parquet 扫描与数据维护。
 ---
 
-Parquet 性能不仅由压缩格式决定。列统计、Row Group、文件数量、排序相关性和分区目录共同决定 DuckDB 能否跳过数据以及需要发起多少文件请求。
+import ParquetPruningLab from '../../../components/labs/ParquetPruningLab';
+import PredictQuiz from '../../../components/ui/PredictQuiz';
+import Term from '../../../components/ui/Term';
+
+Parquet 性能不仅由压缩格式决定。列统计、<Term client:idle id="row-group">Row Group</Term>、文件数量、排序相关性和分区目录共同决定 DuckDB 能否完成 <Term client:idle id="predicate-pushdown">谓词下推</Term> 以及需要发起多少次远程请求。
 
 ## 类型先于压缩
 
@@ -11,13 +15,27 @@ Parquet 性能不仅由压缩格式决定。列统计、Row Group、文件数量
 
 多批数据必须使用兼容 Schema。不要依赖 CSV 或 JSON 的偶然推断结果决定长期 Parquet Schema；先显式转换，再检查写出后的 `DESCRIBE` 和样本值。
 
-## Row Group 与裁剪
+## Row Group 与裁剪推演
 
-Parquet 为每个 Row Group 保存列级统计，DuckDB 可以根据过滤条件跳过不可能匹配的组。按常见过滤列排序或聚簇，通常能让 Min/Max 范围更集中。
+Parquet 为每个 Row Group 保存列级 min/max 统计，DuckDB 可以根据过滤条件跳过不可能匹配的组。按常见过滤列排序或聚簇，通常能让 Min/Max 范围更集中。
 
-Row Group 太小会增加元数据和调度开销，太大则降低跳过粒度并增加处理一个组所需的内存。不存在适合所有工作负载的固定行数，应使用真实列宽、选择率和对象存储延迟测试。
+<ParquetPruningLab client:visible />
 
-用执行计划和 Profiling 观察过滤是否下推、读取了多少文件与 Row Group，而不是只根据 SQL 中出现 `WHERE` 就假设已经裁剪。
+<PredictQuiz
+  client:visible
+  id="duckdb-parquet-unsorted"
+  question="把 2000 万行日志按随机顺序写成 Parquet（每 50 万行一个 Row Group），然后按 WHERE event_date = '2026-08-26' 查询，为什么 DuckDB 几乎无法跳过任何 Row Group？"
+  options={[
+    { label: 'A', text: 'DuckDB 不支持对日期列做谓词下推' },
+    { label: 'B', text: '乱序写入导致每个 Row Group 的 min/max 日期区间都覆盖了整段历史，统计裁剪全部失效' },
+    { label: 'C', text: '50 万行一个 Row Group 太大，必须改成 1000 行' },
+    { label: 'D', text: 'Zstd 压缩会屏蔽 Parquet 的 Footer 统计信息' },
+  ]}
+  correctIndex={1}
+  explanation="Parquet 的 Row Group 裁剪完全依赖每个行组的 min/max 统计。如果写入前未按常用过滤列（如 event_date 或 tenant_id）排序，每个行组都混杂了最早到最晚的记录，min/max 必然重叠，导致只能全组扫描。"
+/>
+
+用执行计划和 `EXPLAIN ANALYZE` / Profiling 观察过滤是否下推、读取了多少文件与 Row Group，而不是只根据 SQL 中出现 `WHERE` 就假设已经裁剪。
 
 ## 控制文件数量
 
@@ -62,6 +80,7 @@ COPY (
         year(occurred_at) AS event_year,
         month(occurred_at) AS event_month
     FROM staged_events
+    ORDER BY occurred_at
 )
 TO 'publish/events'
 (FORMAT parquet, PARTITION_BY (event_year, event_month), COMPRESSION zstd);
@@ -77,4 +96,4 @@ Snappy 解压开销低，Zstandard 通常压缩率更好；实际选择取决于
 
 ## 继续阅读
 
-远程访问的请求与凭据边界参见[对象存储查询](./object-storage/)；Zone Map、过滤下推与向量化扫描的关系参见[执行引擎与查询成本](./execution-engine/)；使用固定生成数据验证布局效果参见[可复现实验](./reproducible-lab/)。
+远程访问的请求与凭据边界参见[对象存储查询](../object-storage/)；Zone Map、过滤下推与向量化扫描的关系参见[执行引擎与查询成本](../execution-engine/)；使用固定生成数据验证布局效果参见[可复现实验](../reproducible-lab/)。

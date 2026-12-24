@@ -168,7 +168,7 @@ SET disabled_optimizers = '';
 
 调试源码时，先在 `Optimizer::RunOptimizer` 观察 `type`，再把断点移到目标实现：
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::FilterPushdown::PushdownGet'
 breakpoint set -r 'duckdb::JoinOrderOptimizer::Optimize'
 breakpoint set -r 'duckdb::PlanEnumerator::SolveJoinOrder'

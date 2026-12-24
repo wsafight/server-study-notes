@@ -1,0 +1,83 @@
+---
+title: 使用 pidstat 分析进程性能
+description: 按进程与线程观察 CPU、内存、I/O 和上下文切换，定位系统异常的来源。
+---
+
+import AnnotatedOutput from '../../../components/ui/AnnotatedOutput';
+import Term from '../../../components/ui/Term';
+
+`pidstat` 来自 `sysstat` 软件包，用于把主机级异常（如 <Term client:idle id="load-average">Load Average</Term> 飙升或 I/O 饱和）进一步归因到具体进程甚至单个线程。
+
+```bash
+sudo apt install sysstat
+pidstat -u 1 5
+```
+
+上面的命令每秒输出一次进程 CPU 数据，共采样五次。
+
+## 常用排查组合
+
+```bash
+# 内存与缺页（定位频繁分配或 Swap 换入）
+pidstat -r 1
+
+# 磁盘 I/O（定位日志暴写或数据库刷盘）
+pidstat -d 1
+
+# 主动与被动上下文切换（定位锁竞争或 CPU 抢占）
+pidstat -w 1
+
+# 指定进程并展开全部线程（生产定位热点线程最常用）
+pidstat -u -r -d -w -t -p <pid> 1
+```
+
+## 诊断输出点读
+
+点击下面 `pidstat -w -u 1` 输出中的关键列，观察如何区分“应用等锁/等 I/O”与“CPU 竞争被抢占”：
+
+<AnnotatedOutput
+  client:visible
+  title="pidstat 上下文切换与 CPU 归因示例"
+  command="pidstat -u -w -t -p 18422 1 3"
+  output={`14:20:01      UID      TGID       TID    %usr %system  %guest   %wait    %CPU   CPU  cswch/s nvcswch/s  Command
+14:20:02     1000     18422         -   62.00   28.00    0.00   14.00   90.00     2    120.00   8450.00  app-worker
+14:20:02     1000         -     18439    8.00    4.00    0.00    0.00   12.00     1  19200.00     35.00  |__io-loop`}
+  annotations={[
+    {
+      id: 'wait-col',
+      match: '14.00',
+      label: '%wait 14.00%',
+      meaning: '任务已就绪但排队等待 CPU 调度的时间占比高达 14%，说明存在明显的 CPU 争抢或容器配额不足。',
+      action: '同时核对 cgroup 的 cpu.stat（nr_throttled）以及宿主机 mpstat / runqueue 长度。',
+    },
+    {
+      id: 'nvcswch',
+      match: '8450.00',
+      label: 'nvcswch/s 8450',
+      meaning: '每秒 8450 次被动上下文切换，通常是时间片用尽或被更高优先级任务抢占，反映线程数远大于可用核数。',
+      action: '收紧工作线程池/并发协程数，避免过多就绪线程互相抢占导致缓存失效与尾延迟抖动。',
+    },
+    {
+      id: 'cswch',
+      match: '19200.00',
+      label: 'cswch/s 19200',
+      meaning: '线程每秒主动让出 CPU 1.9 万次，常见于高频短锁竞争、细粒度小包读写或无缓冲 channel 频繁唤醒。',
+      action: '结合 perf / 应用火焰图或锁剖析检查是否存在热锁争抢或过度细碎的 syscall。',
+    },
+  ]}
+/>
+
+## 关键指标速查
+
+| 选项 | 核心字段 | 重点识别的问题 |
+| --- | --- | --- |
+| `-u` | `%usr`、`%system`、`%wait`、`%CPU` | 用户态计算热点、内核态 syscall 过高、等待调度排队 |
+| `-r` | `minflt/s`、`majflt/s`、`RSS` | 次缺页（内存分配/缺页映射）、主缺页（触发磁盘/Swap 读）、常驻内存增长 |
+| `-d` | `kB_rd/s`、`kB_wr/s`、`kB_ccwr/s` | 进程读写吞吐以及写入尚未落盘就被取消的临时文件开销 |
+| `-w` | `cswch/s`、`nvcswch/s` | 主动切换（等锁/等 I/O）vs 被动切换（CPU 抢占与过载） |
+
+## 排查边界与注意事项
+
+- 默认情况下 `pidstat` 汇报自系统启动以来的平均值，**务必显式传入采样间隔**（如 `1`）查看实时变化。
+- 短生命周期进程（如频繁 fork 的脚本）在两次采样间隙可能已经退出，仅靠 `pidstat` 容易漏掉，需结合 `execsnoop` / `bpftrace` 或审计日志。
+- 一次瞬时峰值不足以得出结论。应让采样窗口覆盖故障时段，并与[mpstat](../sysstat-mpstat/)、[vmstat](../vmstat/)、[iostat](../sysstat-iostat/)和应用请求指标时间线对齐。

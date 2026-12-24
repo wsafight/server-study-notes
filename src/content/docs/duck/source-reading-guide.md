@@ -130,7 +130,7 @@ lldb -- ./build/debug/duckdb
 
 在 LLDB 中用正则断点减少 C++ 重载名称带来的麻烦：
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::Parser::ParseQuery'
 breakpoint set -r 'duckdb::Planner::CreatePlan'
 breakpoint set -r 'duckdb::Optimizer::Optimize'
@@ -141,7 +141,7 @@ run
 
 程序进入 CLI 后，粘贴前面的 `SELECT`。断点停下时常用：
 
-```lldb
+```bash
 bt
 frame variable
 next

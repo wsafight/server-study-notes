@@ -3,7 +3,11 @@ title: 理解 cgroup 资源限制与 PSI
 description: 使用 cgroup v2 诊断 CPU、内存、I/O 和进程数限制，并通过 PSI 识别资源停顿。
 ---
 
-cgroup 把进程组织为层级，并对 CPU、内存、I/O 和进程数进行统计与控制。容器通常依赖 cgroup 实施资源限制，因此主机仍有空闲资源时，容器也可能因为自己的配额发生排队或 OOM。
+import CgroupThrottleLab from '../../../components/labs/CgroupThrottleLab';
+import AnnotatedOutput from '../../../components/ui/AnnotatedOutput';
+import Term from '../../../components/ui/Term';
+
+cgroup 把进程组织为层级，并对 CPU、内存、I/O 和进程数进行统计与控制。容器通常依赖 cgroup 实施资源限制，因此主机仍有空闲资源时，容器也可能因为自己的配额发生 <Term client:idle id="cgroup-throttling">CPU 限流</Term>、排队或 OOM。
 
 本文以 cgroup v2 为主。先确认目标系统挂载和进程所属组：
 
@@ -15,7 +19,7 @@ systemd-cgls
 
 实际文件路径由 systemd、容器运行时和编排平台决定，不能假设所有进程都直接位于 `/sys/fs/cgroup/` 根目录。
 
-## CPU 限制
+## CPU 限制与 CFS 限流推演
 
 ```bash
 cat <cgroup>/cpu.max
@@ -24,6 +28,43 @@ cat <cgroup>/cpu.pressure
 ```
 
 `cpu.max` 表示配额与周期，`max` 代表没有带宽上限。`cpu.stat` 中 throttling 相关计数持续增长，说明组内任务因配额被节流。
+
+<CgroupThrottleLab client:visible />
+
+<AnnotatedOutput
+  client:visible
+  title="容器 cgroup v2 cpu.stat 节流诊断输出"
+  command="cat /sys/fs/cgroup/cpu.stat"
+  output={`usage_usec 482910440
+user_usec 410220110
+system_usec 72690330
+nr_periods 4820
+nr_throttled 1690
+throttled_usec 94210000`}
+  annotations={[
+    {
+      id: 'nr_periods',
+      match: 'nr_periods 4820',
+      label: 'nr_periods',
+      meaning: '容器自启动以来经历的 CFS 调度周期总数（常见每周期 100ms）。',
+      action: '与 nr_throttled 做差值比对，计算单位时间内的节流周期占比。',
+    },
+    {
+      id: 'nr_throttled',
+      match: 'nr_throttled 1690',
+      label: 'nr_throttled',
+      meaning: '有 1690/4820（约 35%）个周期把配额提前吃光并被迫冻结，接口极易出现周期性尾延迟毛刺。',
+      action: '核查 JVM/Go/Rust 运行时是否按宿主机核数而非容器 Limit 初始化线程数（如 GOMAXPROCS、GC 线程）。',
+    },
+    {
+      id: 'throttled_usec',
+      match: 'throttled_usec 94210000',
+      label: 'throttled_usec',
+      meaning: '累计被 CFS 强制挂起等待的时间高达 94.2 秒。',
+      action: '对比同时间段接口 P99 曲线，决定是收紧并发线程、调高 CPU Limit，还是移除过紧的 CPU Limit 改用 Request 隔离。',
+    },
+  ]}
+/>
 
 CPU 使用率看似不高但延迟和运行队列上升时，检查是否在每个周期快速用完配额。提高配额前先判断是持续容量不足、并发突发还是单线程热点。
 

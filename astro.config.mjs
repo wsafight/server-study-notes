@@ -1,5 +1,7 @@
 // @ts-check
 import { defineConfig } from "astro/config";
+import mdx from "@astrojs/mdx";
+import react from "@astrojs/react";
 import { unified } from "@astrojs/markdown-remark";
 import starlight from "@astrojs/starlight";
 import starlightImageZoom from "starlight-image-zoom";
@@ -15,6 +17,11 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "服务端学习笔记",
+      favicon: "/favicon.svg",
+      logo: {
+        src: "./src/assets/logo.svg",
+        alt: "服务端学习笔记",
+      },
       social: [
         {
           icon: "github",
@@ -350,8 +357,13 @@ export default defineConfig({
         }),
         starlightImageZoom(),
       ],
+      components: {
+        Footer: "./src/components/starlight/Footer.astro",
+      },
       customCss: ["./src/styles/custom.css"],
     }),
+    react(),
+    mdx(),
   ],
   compressHTML: true,
 });

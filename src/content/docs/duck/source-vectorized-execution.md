@@ -166,7 +166,7 @@ ORDER BY bucket;
 
 在 LLDB 中逐步增加断点：
 
-```lldb
+```bash
 breakpoint set -r 'duckdb::PipelineExecutor::PipelineExecutor'
 breakpoint set -r 'duckdb::PipelineExecutor::FetchFromSource'
 breakpoint set -r 'duckdb::PipelineExecutor::ExecutePushInternal'

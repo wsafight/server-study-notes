@@ -1,0 +1,79 @@
+---
+title: 使用 EXPLAIN 分析执行计划
+description: 解读 MySQL 的访问方式、扫描估算和附加操作，并用 EXPLAIN ANALYZE 校验实际执行。
+---
+
+import AnnotatedOutput from '../../../components/ui/AnnotatedOutput';
+import Term from '../../../components/ui/Term';
+
+`EXPLAIN` 展示优化器计划如何访问表、选择索引、连接和处理结果。它适合回答“数据库准备做什么”，但传统输出中的行数和成本大多是估算值。
+
+```sql
+EXPLAIN
+SELECT id, amount
+FROM orders
+WHERE customer_id = 42
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+MySQL 8.0 还可以使用更详细的格式：
+
+```sql
+EXPLAIN FORMAT=TREE SELECT ...;
+EXPLAIN FORMAT=JSON SELECT ...;
+```
+
+## 常见字段
+
+| 字段 | 关注点 |
+| --- | --- |
+| `type` | 表访问方式，例如 `const`、`ref`、`range`、`index`、`ALL` |
+| `possible_keys` | 优化器认为可能使用的索引 |
+| `key`、`key_len` | 实际选择的索引和使用长度 |
+| `ref` | 用于索引查找的列或常量 |
+| `rows` | 预计需要读取的行数 |
+| `filtered` | 读取后预计通过条件的比例 |
+| `Extra` | <Term client:idle id="covering-index">覆盖索引</Term>（`Using index`）、排序（`Using filesort`）、临时表（`Using temporary`）等附加信息 |
+
+不能只凭一个字段下结论。小表使用 `ALL` 可能比索引访问更快；`Using filesort` 表示需要额外排序，不代表一定写磁盘；`Using temporary` 也需要结合结果规模和耗时判断。
+
+## 校验实际执行（EXPLAIN ANALYZE 点读）
+
+`EXPLAIN ANALYZE` 会真正执行查询，并返回每个节点的实际时间、行数和循环次数。点击下面输出中的关键字段，观察如何快速识别“估算失真”与“回表/排序瓶颈”：
+
+<AnnotatedOutput
+  client:visible
+  title="MySQL 8.0 EXPLAIN ANALYZE 典型慢查询诊断"
+  command="EXPLAIN ANALYZE SELECT id, amount FROM orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 20;"
+  output={`-> Limit: 20 row(s)  (cost=1842.50 rows=20) (actual time=84.120..84.125 rows=20 loops=1)
+    -> Sort: orders.created_at DESC, limit input to 20 row(s) per chunk  (cost=1842.50 rows=1820) (actual time=84.118..84.121 rows=20 loops=1)
+        -> Index lookup on orders using idx_customer_id (customer_id=42)  (cost=1842.50 rows=1820) (actual time=0.240..79.850 rows=48500 loops=1)`}
+  annotations={[
+    {
+      id: 'est-vs-actual',
+      match: 'rows=1820',
+      label: '估算 rows=1820',
+      meaning: '优化器基于统计信息预估 customer_id=42 只命中 1820 行，但实际扫描了 48500 行（偏差 26 倍），典型的热点租户数据倾斜。',
+      action: '执行 ANALYZE TABLE 或为高倾斜列建立直方图；评估是否需要联合索引消除大结果集排序。',
+    },
+    {
+      id: 'actual-scan',
+      match: 'actual time=0.240..79.850 rows=48500 loops=1',
+      label: '实际扫描 48500 行 / 79.85ms',
+      meaning: '95% 的耗时花在单列索引回表读取 48500 行，再在内存中排序取前 20 条。',
+      action: '将单列索引 (customer_id) 升级为联合索引 (customer_id, created_at) 或覆盖索引 (customer_id, created_at, amount)，直接按序扫描前 20 行即可停止。',
+    },
+    {
+      id: 'sort-node',
+      match: 'Sort: orders.created_at DESC',
+      label: 'Sort 额外排序',
+      meaning: '由于所用索引不包含 ORDER BY 列，执行器必须先读完所有满足 customer_id=42 的行才能做 Top-N 堆排序。',
+      action: '索引最左前缀对齐 WHERE 等值列 + ORDER BY 排序列，通常能把排序节点彻底消除。',
+    },
+  ]}
+/>
+
+`EXPLAIN ANALYZE` 比估算计划更能发现基数估算偏差、循环放大和错误的连接顺序。由于查询会被实际执行，不要直接对未知成本的语句或有副作用的操作使用；应先在测试环境或受控数据范围内验证。
+
+如果估算与实际差异很大，应检查统计信息、数据倾斜、相关列和参数分布，再决定更新统计信息、创建直方图、调整索引或改写查询。

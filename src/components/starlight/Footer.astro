@@ -1,0 +1,9 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import StudyTracker from '../ui/StudyTracker';
+
+const slug = Astro.locals.starlightRoute.id;
+---
+
+<StudyTracker client:idle slug={slug} />
+<DefaultFooter />
